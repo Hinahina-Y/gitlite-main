@@ -1,0 +1,178 @@
+#include "../include/SomeObj.h"
+#include "../include/Utils.h"
+#include "../include/Commit.h"
+#include "../include/Repository.h"
+#include "../include/Text.h"
+
+SomeObj::SomeObj() {}
+
+// ---------------- Subtask 1：init / add / commit / rm ----------------
+
+void SomeObj::init() {
+    // TODO: 创建 .gitlite 目录、initial commit 与 master 分支
+    if(Utils::isDirectory("./gitlite"))
+    {
+        Utils::exitWithMessage("A Gitlite version-control system already exists in the current directory.");
+    }
+    Utils::createDirectories("./.gitlite");
+    Commit init_commit;//创建初始提交
+    std::string commit_id=init_commit.Committing("initial commit");//完成初始提交并获得初始commit id
+    Utils::writeContents("./.gitlite/refs/heads/master",commit_id);//创建branch-master并将初始commit id写入其中
+    Utils::writeContents("./.gitlite/HEAD","ref:refs/heads/master");//创建管理头文件的HEAD并将master写入其中
+    Utils::writeContents("./.gitlite/index","Index:");//创造管理暂存区的index文件并置空
+    return;
+}
+
+void SomeObj::add(const std::string& FileName) {
+    // TODO: 将文件的当前内容加入暂存区
+    Repository repository;
+    Commit current_commit(repository.GetCommitId());//获得上一轮的commit信息
+    if(!Utils::isFile(FileName))//错误处理
+        Utils::exitWithMessage("File does not exist.");
+    std::string FileId=Utils::sha1(Utils::readContents(FileName));
+    if(current_commit.SameWithCurrentVersion(FileName,FileId))
+        repository.CancelAdd(FileName);
+    else
+    {
+        repository.Add(FileName,FileId);
+        repository.WriteBlogs(FileName,FileId);
+    }
+    repository.RenewStorage();
+    //还没有完成标记处理和删除处理
+}
+
+void SomeObj::commit(const std::string& msg) {
+    // TODO: 将暂存区保存为新提交，并推进当前分支
+    if(TextHandle::EmptyMessage(msg))//消息为空
+        Utils::exitWithMessage("Please enter a commit message.");
+    Repository repository;
+    Commit current_commit(repository.GetCommitId());//获得上一轮的commit信息
+    if(!repository)//暂存区为空
+        Utils::exitWithMessage("No changes added to the commit.");
+    current_commit.RenewSnapshot(repository.GetStorage());//更新快照区
+    repository.Clear();//清空暂存区
+    current_commit.RenewParent(repository.GetCommitId());//更新父节点
+    std::string commit_id=current_commit.Committing(msg,std::time(nullptr));//完成提交并获得id
+    Utils::writeContents(repository.GetHeadPath(),commit_id);//推动分支，记录最新的头指针
+}
+
+void SomeObj::rm(const std::string& FileName) {
+    // TODO: 将文件取消暂存，或标记为待删除
+    Repository repository;
+    Commit current_commit(repository.GetCommitId());//获得上一轮的commit信息
+    if(current_commit.IsTracking(FileName))//跟踪中，直接删除文件
+        if(Utils::restrictedDelete(FileName))//成功删除
+            repository.RemoveTag(FileName);
+    else if(repository.IsStorage(FileName))//添加，未被提交跟踪
+        repository.CancelAdd(FileName);
+    else//错误处理
+        Utils::exitWithMessage("No reason to remove the file.");
+}
+
+// ---------------- Subtask 2：log / global-log / tag ----------------
+
+void SomeObj::log() {
+    // TODO: 从当前提交沿第一个父提交打印日志
+    Repository repository;
+    Commit loging_commit;
+    loging_commit.Log(repository.GetCommitId());
+}
+
+void SomeObj::globalLog() {
+    // TODO: 从所有本地分支、远程跟踪分支和标签出发，输出全部可达提交并按规范排序
+    //远程分支先没完成
+}
+
+void SomeObj::listTags() {
+    // TODO: 按字典序打印所有标签及其目标提交 id
+}
+
+void SomeObj::tag(const std::string&) {
+    // TODO: 为当前提交创建轻量标签
+}
+
+void SomeObj::tag(const std::string&, const std::string&) {
+    // TODO: 为指定提交或标签所指提交创建轻量标签
+}
+
+// ---------------- Subtask 3：status / branch / rm-branch ----------------
+
+void SomeObj::status() {
+    // TODO: 显示分支、暂存区、未暂存修改与未跟踪文件
+}
+
+void SomeObj::branch(const std::string&) {
+    // TODO: 新建指向当前提交的分支，不切换
+}
+
+void SomeObj::rmBranch(const std::string&) {
+    // TODO: 删除分支指针，不删除其提交
+}
+
+// ---------------- Subtask 4：checkout / reset ----------------
+
+void SomeObj::checkoutBranch(const std::string&) {
+    // TODO: 切换到指定分支
+}
+
+void SomeObj::checkoutFile(const std::string&) {
+    // TODO: 用当前提交中的版本覆盖工作目录中的文件
+}
+
+void SomeObj::checkoutFileInCommit(const std::string&, const std::string&) {
+    // TODO: 用指定 revision 的版本覆盖工作文件，支持标签与 id 缩写
+}
+
+void SomeObj::reset(const std::string&) {
+    // TODO: 解析 revision，检出指定提交并移动当前分支头
+}
+
+// ---------------- Subtask 5：merge ----------------
+
+void SomeObj::merge(const std::string&) {
+    // TODO: 将指定分支合并到当前分支
+}
+
+// ---------------- Bonus-1：add-remote / rm-remote / push / fetch / pull ----------------
+
+void SomeObj::addRemote(const std::string&, const std::string&) {
+    // TODO: 保存远程仓库地址
+}
+
+void SomeObj::rmRemote(const std::string&) {
+    // TODO: 删除远程仓库信息
+}
+
+void SomeObj::push(const std::string&, const std::string&) {
+    // TODO: 将当前分支的提交推送到远程分支
+}
+
+void SomeObj::fetch(const std::string&, const std::string&) {
+    // TODO: 将远程分支的提交与 blob 复制到本地
+}
+
+void SomeObj::pull(const std::string&, const std::string&) {
+    // TODO: fetch 后将取回的分支合并到当前分支
+}
+
+// ---------------- Bonus-2：diff / show ----------------
+
+void SomeObj::diff() {
+    // TODO: 比较当前提交与工作目录并输出差异，无差异时不输出
+}
+
+void SomeObj::diffWithCommit(const std::string&) {
+    // TODO: 解析 revision，比较指定提交与工作目录，无差异时不输出
+}
+
+void SomeObj::diffBetween(const std::string&, const std::string&) {
+    // TODO: 解析两个 revision 并比较对应提交，无差异时不输出
+}
+
+void SomeObj::show() {
+    // TODO: 显示当前提交及其相对第一父提交的差异
+}
+
+void SomeObj::show(const std::string&) {
+    // TODO: 显示指定提交或标签及其相对第一父提交的差异
+}

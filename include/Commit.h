@@ -1,0 +1,54 @@
+#ifndef COMMIT_H
+#define COMMIT_H
+
+#include <string>
+#include <map>
+#include <ctime>
+
+// 建议类：抽象一次提交（消息、时间戳、父提交、文件快照），可自由设计或删除。
+// tag 是指向提交的仓库引用，不属于 Commit 对象自身。
+
+struct TimeStringComparator
+{
+    bool operator()(const std::pair<std::time_t, std::string> &a,
+                    const std::pair<std::time_t, std::string> &b) const
+    {
+        // 时间戳从大到小
+        if (a.first != b.first)
+        {
+            return a.first > b.first;
+        }
+        //时间戳相同时，字符串按字典序从小到大
+        return a.second < b.second;
+    }
+};
+
+class Commit
+{
+private:
+    std::string msg;                             // 储存消息的实值
+    std::map<std::string, std::string> snapshot; // 储存文件名->blog id的对
+    std::string snapshot_id;                     // 存储snapshot的sha1 id
+    std::time_t time_tag;
+    std::string parent;      // 储存父亲节点的commit id，没有时为EMPTY
+    std::string vice_parent; // 储存第二个父亲节点的commit id，没有为EMPTY
+    std::string PiecingSnapshot() const;
+    std::string GetCommitId() const;
+    void ReadCommit(const std::string &commit_id);     // 读取commit信息
+    void ReadSnapshot(const std::string &snapshot_id); // 读取快照信息
+    void WriteBlogs() const;
+
+public:
+    Commit(const std::string &commit_id);                                                                                                            // 根据地址读取commit信息
+    Commit();                                                                                                                                        // 默认初始化
+    void RenewSnapshot(const std::map<std::string, std::string> &storage);                                                                           // 根据暂存区更新快照
+    void RenewParent(const std::string &parent_id);                                                                                                  // 更新父节点
+    std::string Committing(std::string commit_msg, std::time_t commit_time = 0);                                                                     // 将暂存区的更新存入快照区,并返回本轮的commit id
+    bool SameWithCurrentVersion(const std::string &FileName, const std::string &FileId);                                                             // 判断文件是否与当前版本相同
+    bool IsTracking(const std::string &FileName);                                                                                                    // 判断是否跟踪
+    void Log(const std::string &commit_id);                   
+    void LogAll();                                                                                           // 进行log的操作
+    void Following_parent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, std::string, TimeStringComparator> &commits);  // 跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
+    void Following_parents(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, std::string, TimeStringComparator> &commits); // 跟随两个parents向上
+};
+#endif // COMMIT_H
