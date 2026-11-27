@@ -1,6 +1,6 @@
 #include "../include/Utils.h"
-#include "../include/Commit.h"
-#include "../include/Commit.h"
+#include "../include/Status.h"
+#include "../include/GitliteIgnore.h"
 #include "../include/Text.h"
 
 // 建议类 Commit 的实现文件，可按需使用或删除。
@@ -24,7 +24,7 @@ void Commit::ReadCommit(const std::string &commit_id)
 {
     if (commit_id == "NULL")
         return;
-    std::vector<std::string> commit_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::SHAToObjectPath("commit", commit_id)), '\r'); // 读取commit串并划分
+    std::vector<std::string> commit_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::SHAToObjectPath("commit", commit_id)), '\n'); // 读取commit串并划分
     msg = commit_strings[1];                                                                                                                                 // 截取msg
     snapshot_id = commit_strings[2];                                                                                                                         // 截取snapshot_id
     time_tag = std::stoi(commit_strings[3]);                                                                                                                 // 截取timetag
@@ -34,7 +34,7 @@ void Commit::ReadCommit(const std::string &commit_id)
 
 void Commit::ReadSnapshot(const std::string &snapshot_id)
 {
-    std::vector<std::string> snapshot_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::SHAToObjectPath("snapshot", snapshot_id)), '\r'); // 读取snapshot并划分
+    std::vector<std::string> snapshot_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::SHAToObjectPath("snapshot", snapshot_id)), '\n'); // 读取snapshot并划分
     size_t i = 1;
     while (i < snapshot_strings.size())
     {
@@ -98,12 +98,9 @@ bool Commit::IsTracking(const std::string &FileName)
     return snapshot.find(FileName) != snapshot.end();
 }
 
-const std::vector<std::pair<std::string, std::string>> &Commit::GetTrackingFiles()
+const std::map<std::string, std::string> &Commit::GetTrackingFiles() const
 {
-    std::vector<std::pair<std::string, std::string>> tracking_files;
-    for (auto it = snapshot.begin(); it != snapshot.end(); ++it)
-        tracking_files.push_back({it->first, it->second});
-    return tracking_files;
+    return snapshot;
 }
 
 void Commit::Following_parent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> &commits)
@@ -152,9 +149,12 @@ void Commit::Log(const std::string &commit_id)
 void Commit::LogAll()
 {
     std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> commits;
-    std::vector<std::string> heads = Utils::plainFilenamesIn("./.gitlite/refs/heads/");
+    std::vector<std::string> heads = Utils::plainFilenamesIn("./.gitlite/refs/heads/"); // 沿头节点遍历
     for (auto i = 0; i < heads.size(); ++i)
         Following_parents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), commits);
+    heads = Utils::plainFilenamesIn("./.gitlite/ref/tags/"); // 沿标签
+    for (auto i = 0; i < heads.size(); ++i)
+        Following_parents(TextHandle::DivideString(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), '/r')[1], commits);
     for (auto it = commits.begin(); it != commits.end(); ++it)
     {
         Utils::message("===");
@@ -172,16 +172,27 @@ void Commit::RecoverFile(const std::string &file_name)
     Utils::writeContents(file_name, Utils::readContents(TextHandle::SHAToObjectPath("blog", snapshot[file_name])));
 }
 
-void Commit::RecoverFiles()
+void Commit::RecoverFiles(const Commit &current_commit)
 {
-    std::vector<std::string> work_files = Utils::plainFilenamesIn("./");
-    for(auto i=0;i<work_files.size();i++)//先全部删除
-        Utils::restrictedDelete(work_files[i]);
-    for(auto it=snapshot.begin();it!=snapshot.end();++it)//再全部重写
-        Utils::writeContents(it->first,Utils::readContents(TextHandle::SHAToObjectPath("blog",it->second)));
+    for (auto it = snapshot.begin(); it != snapshot.end(); ++it) // 目标提交的文件
+    {
+        Utils::writeContents(it->first, Utils::readContents(TextHandle::SHAToObjectPath("blog", it->second)));
+    }
+    for (auto it = current_commit.snapshot.begin(); it != current_commit.snapshot.end(); ++it)
+    {
+        if (snapshot.find(it->first) == snapshot.end()) // 当前提交有，目标提交无
+        {
+            Utils::restrictedDelete(it->first);
+        }
+    }
 }
 
 bool Commit::ImproperRecover(const Commit &current_commit, const std::map<std::string, std::string> &storage)
 {
-    //untracked;
+    for (auto it = snapshot.begin(); it != snapshot.end(); ++it)
+        if (TextHandle::IsExists(it->first) && Status::IsUntracked(current_commit, storage, it->first)) // 存在且未被跟踪
+            if (!GitliteIgnore::IsIgnored(it->first))                                                   // 且没有被忽略
+                return true;
+    return false;
+    // untracked;
 }

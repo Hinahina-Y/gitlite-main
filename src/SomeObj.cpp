@@ -1,8 +1,8 @@
 #include "../include/SomeObj.h"
 #include "../include/Utils.h"
-#include "../include/Commit.h"
-#include "../include/Repository.h"
+#include "../include/Status.h"
 #include "../include/Text.h"
+#include "../include/GitliteIgnore.h"
 
 SomeObj::SomeObj() {}
 
@@ -29,8 +29,10 @@ void SomeObj::add(const std::string &file_name)
     // TODO: 将文件的当前内容加入暂存区
     Repository repository;
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
-    if (!Utils::isFile(file_name))                   // 错误处理
+    if (!TextHandle::IsExists(file_name))                   // 错误处理
         Utils::exitWithMessage("File does not exist.");
+    if(Status::IsUntracked(current_commit,repository,file_name)&&GitliteIgnore::IsIgnored(file_name))//未被跟踪且被忽略，静默处理
+        return;
     std::string file_id = Utils::sha1(Utils::readContents(file_name));
     if (current_commit.SameWithCurrentVersion(file_name, file_id))
         repository.CancelAdd(file_name);
@@ -67,7 +69,7 @@ void SomeObj::rm(const std::string &file_name)
     if (current_commit.IsTracking(file_name))        // 跟踪中，直接删除文件
         if (Utils::restrictedDelete(file_name))      // 成功删除
             repository.FileRemoved(file_name);
-        else if (repository.IsStorage(file_name)) // 添加，未被提交跟踪
+        else if (repository.IsStoraged(file_name)) // 添加，未被提交跟踪
             repository.CancelAdd(file_name);
         else // 错误处理
             Utils::exitWithMessage("No reason to remove the file.");
@@ -112,7 +114,7 @@ void SomeObj::tag(const std::string &tag_name, const std::string &revision)
     if (repository.TagExist(tag_name))
         Utils::exitWithMessage("A tag with that name already exists.");
     std::string commit_id = TextHandle::ParsingRevision(revision);
-    if (commit_id[0] == '\r')
+    if (commit_id[0] == '\n')
         Utils::exitWithMessage("No commit with that id exists.");
     repository.CreateTag(tag_name, commit_id);
 }
@@ -124,7 +126,7 @@ void SomeObj::status()
     // TODO: 显示分支、暂存区、未暂存修改与未跟踪文件
     Repository repository;
     Commit current_commit(repository.GetCommitId());
-    repository.ListStatus(current_commit.GetTrackingFiles());
+    Status::ListStatus(current_commit,repository);
 }
 
 void SomeObj::branch(const std::string &branch_name)
@@ -163,7 +165,7 @@ void SomeObj::checkoutBranch(const std::string &branch_name)
         Utils::exitWithMessage("There is an untracked file in the way; delete it, or add and commit it first.");
     repository.Clear();                   // 清空暂存区
     repository.SwitchBranch(branch_name); // 切换分支
-    checkout_commit.RecoverFiles();       // 覆盖文件
+    checkout_commit.RecoverFiles(current_commit);       // 覆盖文件
 }
 
 void SomeObj::checkoutFile(const std::string &file_name)
@@ -181,7 +183,7 @@ void SomeObj::checkoutFileInCommit(const std::string &revision, const std::strin
     // TODO: 用指定 revision 的版本覆盖工作文件，支持标签与 id 缩写
     Repository repository;
     std::string commit_id = TextHandle::ParsingRevision(revision);
-    if (commit_id[0] == '\r')
+    if (commit_id[0] == '\n')
         Utils::exitWithMessage("No commit with that id exists.");
     Commit checkout_commit(commit_id);
     if (!checkout_commit.IsTracking(file_name))
@@ -193,7 +195,7 @@ void SomeObj::reset(const std::string &revision)
 {
     // TODO: 解析 revision，检出指定提交并移动当前分支头
     std::string commit_id = TextHandle::ParsingRevision(revision);
-    if (commit_id[0] == '\r')
+    if (commit_id[0] == '\n')
         Utils::exitWithMessage("No commit with that id exists.");
     Repository repository;
     Commit current_commit(repository.GetCommitId());
@@ -201,7 +203,7 @@ void SomeObj::reset(const std::string &revision)
     if (checkout_commit.ImproperRecover(current_commit, repository.GetStorage()))
         Utils::exitWithMessage("There is an untracked file in the way; delete it, or add and commit it first.");
     repository.Clear();                                        // 清空暂存区
-    checkout_commit.RecoverFiles();                            // 覆盖文件
+    checkout_commit.RecoverFiles(current_commit);                            // 覆盖文件
     Utils::writeContents(repository.GetHeadPath(), commit_id); // 推动分支，记录最新的头指针
 }
 

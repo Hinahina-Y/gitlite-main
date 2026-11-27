@@ -28,6 +28,35 @@ std::vector<std::string> TextHandle::DivideString(const std::string &s, unsigned
         strings.push_back(s.substr(l));
     return strings;
 }
+std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::string> &s1, const std::vector<std::string> &s2, std::string b1, std::string b2) // s1,s2是两个按字典序排序的字符串集，将s1与s2按字典序合并（不去重）,并在对应元素后面加上后缀
+{
+    std::vector<std::string> strings;
+    int i = 0, j = 0;
+    while (i < s1.size() && j < s2.size())
+    {
+        if (s1[i] < s2[j])
+        {
+            strings.push_back(s1[i] + b1);
+            i++;
+        }
+        else
+        {
+            strings.push_back(s2[j] + b2);
+            j++;
+        }
+    }
+    while (i < s1.size())
+    {
+        strings.push_back(s1[i] + b1);
+        i++;
+    }
+    while (j < s2.size())
+    {
+        strings.push_back(s2[j] + b2);
+        j++;
+    }
+    return strings;
+}
 std::string TextHandle::GetFileName(const std::string &file_path)
 {
     int i = file_path.size() - 1;
@@ -58,9 +87,13 @@ std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name)
 bool TextHandle::EmptyMessage(const std::string &msg)
 {
     for (auto i = 0; i < msg.size(); ++i)
-        if (msg[i] != ' ' && msg[i] != '\0' && msg[i] != '\r')
+        if (msg[i] != ' ' && msg[i] != '\0' && msg[i] != '\n')
             return false;
     return true;
+}
+bool TextHandle::IsExists(const std::string &file_name)
+{
+    return Utils::isFile(file_name);
 }
 std::string TextHandle::TransformTimeTag(time_t time_tag) // 将时间转化为对应时区的时间串
 {
@@ -79,10 +112,10 @@ std::string TextHandle::ParsingRevision(const std::string &revision)
     std::vector<std::string> tags = Utils::plainFilenamesIn("./.gitlite/refs/tags/");
     for (auto i = 0; i < tags.size(); i++) // 处理是tag名称的情况
         if (revision == tags[i])
-            return DivideString(Utils::readContentsAsString(NameToTagPath(tags[i])), '\r')[1]; // 返回commit_id
+            return DivideString(Utils::readContentsAsString(NameToTagPath(tags[i])), '\n')[1]; // 返回commit_id
     std::vector<std::string> files = Utils::plainFilenamesIn("./.gitlite/refs/object/commit/");
     for (auto i = 0; i < files.size(); i++)
         if (revision == files[i].substr(0, revision.size()))
             return files[i];
-    return "\r";
+    return "\n";
 }
