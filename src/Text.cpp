@@ -3,15 +3,27 @@
 
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2)
 {
-    return s1 + "/r" + s2 + "/r";
+    return s1 + "\n" + s2 + "\n";
 }
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2, const std::string &s3)
 {
-    return s1 + "/r" + s2 + "/r" + s3 + "/r";
+    return s1 + "\n" + s2 + "\n" + s3 + "\n";
 }
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2, const std::string &s3, const std::string &s4, const std::string &s5, const std::string &s6)
 {
-    return s1 + "/r" + s2 + "/r" + s3 + "/r" + s4 + "/r" + s5 + "/r" + s6 + "/r";
+    return s1 + "\n" + s2 + "\n" + s3 + "\n" + s4 + "\n" + s5 + "\n" + s6 + "\n";
+}
+std::vector<std::string> TextHandle::EraseEndl(const std::vector<std::string> &s)
+{
+    std::vector<std::string> strings;
+    for(size_t i=0;i<s.size();i++)
+    {
+        size_t j=s[i].size();
+        while(j>0&&(s[i][j-1]=='\r'||s[i][j-1]=='\n'))
+            j--;
+        strings.push_back(s[i].substr(0,j));
+    }
+    return strings;
 }
 std::vector<std::string> TextHandle::DivideString(const std::string &s, unsigned char c) // 根据c将s划分成若干字符串
 {
@@ -59,12 +71,13 @@ std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::s
 }
 std::string TextHandle::GetFileName(const std::string &file_path)
 {
-    int i = file_path.size() - 1;
+    int i = (int)file_path.size() - 1;
     while (i >= 0)
     {
         unsigned char uch = static_cast<unsigned char>(file_path[i]);
         if (!std::isalnum(uch) && file_path[i] != '.' && file_path[i] != '_' && file_path[i] != '-')
             break;
+        i--;
     }
     return file_path.substr(i + 1);
 }
@@ -86,7 +99,7 @@ std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name)
 }
 bool TextHandle::EmptyMessage(const std::string &msg)
 {
-    for (auto i = 0; i < msg.size(); ++i)
+    for (size_t i = 0; i < msg.size(); ++i)
         if (msg[i] != ' ' && msg[i] != '\0' && msg[i] != '\n')
             return false;
     return true;
@@ -110,11 +123,11 @@ std::string TextHandle::TransformTimeTag(time_t time_tag) // 将时间转化为�
 std::string TextHandle::ParsingRevision(const std::string &revision)
 {
     std::vector<std::string> tags = Utils::plainFilenamesIn("./.gitlite/refs/tags/");
-    for (auto i = 0; i < tags.size(); i++) // 处理是tag名称的情况
+    for (size_t i = 0; i < tags.size(); i++) // 处理是tag名称的情况
         if (revision == tags[i])
             return DivideString(Utils::readContentsAsString(NameToTagPath(tags[i])), '\n')[1]; // 返回commit_id
-    std::vector<std::string> files = Utils::plainFilenamesIn("./.gitlite/refs/object/commit/");
-    for (auto i = 0; i < files.size(); i++)
+    std::vector<std::string> files = Utils::plainFilenamesIn("./.gitlite/object/commit/");
+    for (size_t i = 0; i < files.size(); i++)
         if (revision == files[i].substr(0, revision.size()))
             return files[i];
     return "\n";

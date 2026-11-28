@@ -175,7 +175,7 @@ bool Utils::restrictedDelete(const std::string& filepath) {
  *  in case of problems. */
 std::vector<unsigned char> Utils::readContents(const std::string& filepath) {
     if (!isFile(filepath)) {
-        throw std::invalid_argument("must be a normal file");
+        throw std::invalid_argument("must be a normal file "+filepath);
     }
     
     std::ifstream file(filepath, std::ios::binary);

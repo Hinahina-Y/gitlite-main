@@ -26,6 +26,13 @@ namespace Sorting
     };
 };
 
+struct LogMessage//显示Log需要的信息
+{
+    std::string msg;
+    std::string parent;
+    std::string vice_parent;
+};
+
 class Commit
 {
 private:
@@ -50,9 +57,9 @@ public:
     bool IsTracking(const std::string &file_name);                                         // 判断是否跟踪
     const std::map<std::string, std::string> &GetTrackingFiles() const;                    // 返回当前跟踪的所有文件,即snapshot
     void Following_parent(const std::string &commit_id,
-                          std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> &commits); // 跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
+                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
     void Following_parents(const std::string &commit_id,
-                           std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上
+                           std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上
     void Log(const std::string &commit_id);                                                                                     // 进行log的操作
     void LogAll();                                                                                                              // 进行log的操作
     void RecoverFile(const std::string &file_name);                                                                             // 用该提交中的内容覆盖工作区文件，需保证该提交中存在该文件

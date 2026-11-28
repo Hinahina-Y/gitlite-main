@@ -11,7 +11,7 @@ SomeObj::SomeObj() {}
 void SomeObj::init()
 {
     // TODO: 创建 .gitlite 目录、initial commit 与 master 分支
-    if (Utils::isDirectory("./gitlite"))
+    if (Utils::isDirectory("./.gitlite"))
     {
         Utils::exitWithMessage("A Gitlite version-control system already exists in the current directory.");
     }
@@ -20,7 +20,7 @@ void SomeObj::init()
     std::string commit_id = init_commit.Committing("initial commit"); // 完成初始提交并获得初始commit id
     Utils::writeContents("./.gitlite/refs/heads/master", commit_id);  // 创建branch-master并将初始commit id写入其中
     Utils::writeContents("./.gitlite/HEAD", "ref:refs/heads/master"); // 创建管理当前头文件的HEAD并将master写入其中
-    Utils::writeContents("./.gitlite/index", "Index:");               // 创造管理暂存区的index文件并置空
+    Utils::writeContents("./.gitlite/index", "Index:\n");             // 创造管理暂存区的index文件并置空
     return;
 }
 
@@ -29,9 +29,9 @@ void SomeObj::add(const std::string &file_name)
     // TODO: 将文件的当前内容加入暂存区
     Repository repository;
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
-    if (!TextHandle::IsExists(file_name))                   // 错误处理
+    if (!TextHandle::IsExists(file_name))            // 错误处理
         Utils::exitWithMessage("File does not exist.");
-    if(Status::IsUntracked(current_commit,repository,file_name)&&GitliteIgnore::IsIgnored(file_name))//未被跟踪且被忽略，静默处理
+    if (Status::IsUntracked(current_commit, repository, file_name) && GitliteIgnore::IsIgnored(file_name)) // 未被跟踪且被忽略，静默处理
         return;
     std::string file_id = Utils::sha1(Utils::readContents(file_name));
     if (current_commit.SameWithCurrentVersion(file_name, file_id))
@@ -67,12 +67,14 @@ void SomeObj::rm(const std::string &file_name)
     Repository repository;
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
     if (current_commit.IsTracking(file_name))        // 跟踪中，直接删除文件
-        if (Utils::restrictedDelete(file_name))      // 成功删除
+    {
+        if (Utils::restrictedDelete(file_name)) // 成功删除
             repository.FileRemoved(file_name);
-        else if (repository.IsStoraged(file_name)) // 添加，未被提交跟踪
-            repository.CancelAdd(file_name);
-        else // 错误处理
-            Utils::exitWithMessage("No reason to remove the file.");
+    }
+    else if (repository.IsStoraged(file_name)) // 添加，未被提交跟踪
+        repository.CancelAdd(file_name);
+    else // 错误处理
+        Utils::exitWithMessage("No reason to remove the file.");
 }
 
 // ---------------- Subtask 2：log / global-log / tag ----------------
@@ -88,6 +90,8 @@ void SomeObj::log()
 void SomeObj::globalLog()
 {
     // TODO: 从所有本地分支、远程跟踪分支和标签出发，输出全部可达提交并按规范排序
+    Commit loging_commit;
+    loging_commit.LogAll();
     // 远程分支先没完成
 }
 
@@ -126,7 +130,7 @@ void SomeObj::status()
     // TODO: 显示分支、暂存区、未暂存修改与未跟踪文件
     Repository repository;
     Commit current_commit(repository.GetCommitId());
-    Status::ListStatus(current_commit,repository);
+    Status::ListStatus(current_commit, repository);
 }
 
 void SomeObj::branch(const std::string &branch_name)
@@ -146,7 +150,7 @@ void SomeObj::rmBranch(const std::string &branch_name)
         Utils::exitWithMessage("A branch with that name does not exist.");
     if (branch_name == repository.GetHeadName())
         Utils::exitWithMessage("Cannot remove the current branch.");
-    Utils::restrictedDelete(TextHandle::NameToHeadPath(repository.GetHeadName())); // 删除操作
+    remove(TextHandle::NameToHeadPath(branch_name).c_str()); // 删除存储分支头的文件
 }
 
 // ---------------- Subtask 4：checkout / reset ----------------
@@ -163,9 +167,9 @@ void SomeObj::checkoutBranch(const std::string &branch_name)
     Commit checkout_commit(TextHandle::GetCommitIdFromBranchHead(branch_name));
     if (checkout_commit.ImproperRecover(current_commit, repository.GetStorage()))
         Utils::exitWithMessage("There is an untracked file in the way; delete it, or add and commit it first.");
-    repository.Clear();                   // 清空暂存区
-    repository.SwitchBranch(branch_name); // 切换分支
-    checkout_commit.RecoverFiles(current_commit);       // 覆盖文件
+    repository.Clear();                           // 清空暂存区
+    repository.SwitchBranch(branch_name);         // 切换分支
+    checkout_commit.RecoverFiles(current_commit); // 覆盖文件
 }
 
 void SomeObj::checkoutFile(const std::string &file_name)
@@ -203,13 +207,13 @@ void SomeObj::reset(const std::string &revision)
     if (checkout_commit.ImproperRecover(current_commit, repository.GetStorage()))
         Utils::exitWithMessage("There is an untracked file in the way; delete it, or add and commit it first.");
     repository.Clear();                                        // 清空暂存区
-    checkout_commit.RecoverFiles(current_commit);                            // 覆盖文件
+    checkout_commit.RecoverFiles(current_commit);              // 覆盖文件
     Utils::writeContents(repository.GetHeadPath(), commit_id); // 推动分支，记录最新的头指针
 }
 
 // ---------------- Subtask 5：merge ----------------
 
-void SomeObj::merge(const std::string &)
+void SomeObj::merge(const std::string &branch_name)
 {
     // TODO: 将指定分支合并到当前分支
 }

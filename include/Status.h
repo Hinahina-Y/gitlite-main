@@ -15,6 +15,7 @@ public:
     static bool IsUntracked(const Commit &commit, const Repository &repository, const std::string &file_name);                      // 若文件未被当前提交跟踪&未被add，则返回True
     static bool IsUntracked(const Commit &commit, const std::map<std::string, std::string> &storage, const std::string &file_name); // 同上，但是参数可以是仓库
     static void ListStatus(const Commit &commit, const Repository &repository);                                                     // 根据当前提交和暂存区例举所有文件的状态
+    static void LogStatus(const std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator>& commits);//输出log
 };
 
 #endif

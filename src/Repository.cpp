@@ -11,7 +11,7 @@ std::string Repository::getGitliteDir()
 Repository::Repository() // 初始化自动读入目前的暂存区
 {
     head_name = GetHeadName();
-    std::vector<std::string> repository_strings = TextHandle::DivideString(Utils::readContentsAsString("./.gitlite/refs/index"), '\n');
+    std::vector<std::string> repository_strings = TextHandle::DivideString(Utils::readContentsAsString("./.gitlite/index"), '\n');
     size_t i = 1;
     while (i < repository_strings.size())
     {
@@ -25,17 +25,17 @@ Repository::operator bool() const // 判断暂存区是否为空
     return !storage.empty();
 }
 
-const std::string &Repository::GetHeadPath() const
+std::string Repository::GetHeadPath() const
 {
     return TextHandle::NameToHeadPath(head_name);
 }
 
-const std::string &Repository::GetHeadName() const
+std::string Repository::GetHeadName() const
 {
     return TextHandle::GetFileName(Utils::readContentsAsString("./.gitlite/HEAD"));
 }
 
-std::string Repository::GetCommitId() 
+std::string Repository::GetCommitId()
 {
     if (head_name.empty())
         head_name = GetHeadName();
@@ -81,10 +81,10 @@ void Repository::Clear() // 清空暂存区
 
 void Repository::RenewStorage()
 {
-    std::string repository_string = "Index:";
+    std::string repository_string = "Index:\n";
     for (auto it = storage.begin(); it != storage.end(); ++it)
     {
-        repository_string += '\n' + TextHandle::JoinWithNewline(it->first, it->second);
+        repository_string += TextHandle::JoinWithNewline(it->first, it->second);
     }
     Utils::writeContents("./.gitlite/index", repository_string);
 }

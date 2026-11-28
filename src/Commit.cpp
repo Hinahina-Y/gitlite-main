@@ -34,6 +34,8 @@ void Commit::ReadCommit(const std::string &commit_id)
 
 void Commit::ReadSnapshot(const std::string &snapshot_id)
 {
+    if (snapshot_id == "NULL")
+        return;
     std::vector<std::string> snapshot_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::SHAToObjectPath("snapshot", snapshot_id)), '\n'); // 读取snapshot并划分
     size_t i = 1;
     while (i < snapshot_strings.size())
@@ -43,12 +45,12 @@ void Commit::ReadSnapshot(const std::string &snapshot_id)
     }
 }
 
-std::string Commit::PiecingSnapshot() const
+std::string Commit::PiecingSnapshot() const // snapshot存储规则:Snapshot:+文件数+'\n'+（文件名+\n+文件id)
 {
-    std::string snapshot_string = "Snapshot:" + std::to_string(snapshot.size());
+    std::string snapshot_string = "Snapshot:" + std::to_string(snapshot.size()) + '\n';
     for (auto it = snapshot.begin(); it != snapshot.end(); ++it)
     {
-        snapshot_string += 'r' + TextHandle::JoinWithNewline(it->first, it->second);
+        snapshot_string += TextHandle::JoinWithNewline(it->first, it->second);
     }
     return snapshot_string;
 }
@@ -64,10 +66,12 @@ void Commit::RenewSnapshot(const std::map<std::string, std::string> &storage)
     for (auto it = storage.begin(); it != storage.end(); ++it)
     {
         if (it->second == "NULL")
+        {
             if (snapshot.find(it->first) != snapshot.end())
                 snapshot.erase(it->first);
-            else
-                snapshot[it->first] = it->second;
+        }
+        else
+            snapshot[it->first] = it->second;
     }
     return;
 }
@@ -77,11 +81,11 @@ void Commit::RenewParent(const std::string &parent_id)
     parent = parent_id;
 }
 
-std::string Commit::Committing(std::string commit_msg, std::time_t commit_time)
+std::string Commit::Committing(std::string commit_msg, std::time_t commit_time) // 依照commit_time写新提交而非内部的time_tag
 {
     std::string piecing_snapshot_string = PiecingSnapshot();
     snapshot_id = Utils::sha1(piecing_snapshot_string);
-    std::string piecing_string = TextHandle::JoinWithNewline((std::string) "Commit:", commit_msg, snapshot_id, std::to_string(time_tag), parent, vice_parent);
+    std::string piecing_string = TextHandle::JoinWithNewline((std::string) "Commit:", commit_msg, snapshot_id, std::to_string(commit_time), parent, vice_parent);
     std::string commit_id = Utils::sha1(piecing_string);
     Utils::writeContents(TextHandle::SHAToObjectPath("commit", commit_id), piecing_string);              // 写commit文件
     Utils::writeContents(TextHandle::SHAToObjectPath("snapshot", snapshot_id), piecing_snapshot_string); // 写snapshot文件
@@ -103,18 +107,18 @@ const std::map<std::string, std::string> &Commit::GetTrackingFiles() const
     return snapshot;
 }
 
-void Commit::Following_parent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> &commits)
+void Commit::Following_parent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits)
 {
     parent = commit_id;
     std::string current_id = commit_id;
     do
     {
         ReadCommit(current_id);
-        commits[{time_tag, current_id}] = msg;
+        commits[{time_tag, current_id}] = {msg,parent,vice_parent};
         current_id = parent;
     } while (current_id != "NULL");
 }
-void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> &commits)
+void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits)
 {
     parent = commit_id;
     std::string current_id = commit_id;
@@ -123,7 +127,7 @@ void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<
         ReadCommit(current_id);
         if (commits.find({time_tag, current_id}) != commits.end()) // 防止重复遍历
             return;
-        commits[{time_tag, current_id}] = msg;
+        commits[{time_tag, current_id}] = {msg,parent,vice_parent};
         current_id = parent;
         if (vice_parent != "NULL")
             Following_parents(vice_parent, commits); // 跟随副parent向上
@@ -133,37 +137,21 @@ void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<
 
 void Commit::Log(const std::string &commit_id)
 {
-    std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> commits;
+    std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> commits;
     Following_parent(commit_id, commits);
-    for (auto it = commits.begin(); it != commits.end(); ++it)
-    {
-        Utils::message("===");
-        Utils::message("commit");
-        Utils::message(it->first.second);
-        Utils::message(TextHandle::TransformTimeTag(it->first.first));
-        Utils::message(it->second);
-        Utils::message("");
-    }
+    Status::LogStatus(commits);
 }
 
 void Commit::LogAll()
 {
-    std::map<std::pair<std::time_t, std::string>, std::string, Sorting::TimeStringComparator> commits;
+    std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> commits;
     std::vector<std::string> heads = Utils::plainFilenamesIn("./.gitlite/refs/heads/"); // 沿头节点遍历
-    for (auto i = 0; i < heads.size(); ++i)
+    for (size_t i = 0; i < heads.size(); ++i)
         Following_parents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), commits);
     heads = Utils::plainFilenamesIn("./.gitlite/ref/tags/"); // 沿标签
-    for (auto i = 0; i < heads.size(); ++i)
-        Following_parents(TextHandle::DivideString(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), '/r')[1], commits);
-    for (auto it = commits.begin(); it != commits.end(); ++it)
-    {
-        Utils::message("===");
-        Utils::message("commit");
-        Utils::message(it->first.second);
-        Utils::message(TextHandle::TransformTimeTag(it->first.first));
-        Utils::message(it->second);
-        Utils::message("");
-    }
+    for (size_t i = 0; i < heads.size(); ++i)
+        Following_parents(TextHandle::DivideString(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), '\r')[1], commits);
+    Status::LogStatus(commits);
 }
 
 void Commit::RecoverFile(const std::string &file_name)
@@ -174,17 +162,11 @@ void Commit::RecoverFile(const std::string &file_name)
 
 void Commit::RecoverFiles(const Commit &current_commit)
 {
-    for (auto it = snapshot.begin(); it != snapshot.end(); ++it) // 目标提交的文件
-    {
+    for (auto it = snapshot.begin(); it != snapshot.end(); ++it) // 目标提交的文件,重写
         Utils::writeContents(it->first, Utils::readContents(TextHandle::SHAToObjectPath("blog", it->second)));
-    }
     for (auto it = current_commit.snapshot.begin(); it != current_commit.snapshot.end(); ++it)
-    {
-        if (snapshot.find(it->first) == snapshot.end()) // 当前提交有，目标提交无
-        {
+        if (snapshot.find(it->first) == snapshot.end()) // 当前提交有，目标提交无的文件，删除
             Utils::restrictedDelete(it->first);
-        }
-    }
 }
 
 bool Commit::ImproperRecover(const Commit &current_commit, const std::map<std::string, std::string> &storage)

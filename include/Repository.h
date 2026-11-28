@@ -2,6 +2,7 @@
 #define REPOSITORY_H
 
 #include <string>
+#include <vector>
 #include <map>
 
 // 建议类：抽象仓库的持久化状态，包括 HEAD、分支、标签、暂存区与对象库；
@@ -19,9 +20,9 @@ public:
     static std::string getGitliteDir();
     Repository();                                                                            // 默认构造函数，直接读取当前的仓库信息
     explicit operator bool() const;                                                          // 判断暂存区是否为空
-    const std::string &GetHeadName() const;                                                  // 读取HEAD中记录当前的头指针名字并返回
-    const std::string &GetHeadPath() const;                                                  // 返回记录当前分支头指针的文件地址
-    std::string GetCommitId() ;                                                         // 通过分支名返回当前的commit id
+    std::string GetHeadName() const;                                                         // 读取HEAD中记录当前的头指针名字并返回
+    std::string GetHeadPath() const;                                                         // 返回记录当前分支头指针的文件地址
+    std::string GetCommitId();                                                               // 通过分支名返回当前的commit id
     const std::map<std::string, std::string> &GetStorage() const;                            // 将暂存区的storage转成文件->blog id的对并返回
     void WriteBlogs(std::string file_name, std::string file_id) const;                       // 将文件转为blogs写入暂存区,name为原文件名，id为sha1 id
     bool IsStoraged(const std::string &file_name);                                           // 判断某文件是否暂存
@@ -33,7 +34,6 @@ public:
     void CreateTag(const std::string &tag_name, const std::string &commit_id);               // 创造标签,需提前保证不重名，且commit_id正确
     bool TagExist(const std::string &tag_name);                                              // 检查标签是否重名
     void ListTag();                                                                          // 将标签全部列出
-    void ListStatus(const std::vector<std::pair<std::string, std::string>> &tracking_files); // 根据跟踪文件列举status
     bool BranchExist(const std::string &branch_name);                                        // 检查标签名是否存在
     void CreateBranch(const std::string &branch_name, const std::string &commit_id);         // 创造分支,需提前保证不重名
     void SwitchBranch(const std::string &branch_name);                                       // 切换当前分支

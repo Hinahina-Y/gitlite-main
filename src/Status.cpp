@@ -95,8 +95,9 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
         else
             modified_files.push_back(it->first);
         // 不会有待删除标记
+        classified_files.insert(it->first);
     }
-    for (auto i = 0; i < work_files.size(); i++)
+    for (size_t i = 0; i < work_files.size(); i++) // 工作区
     {
         if (classified_files.find(work_files[i]) != classified_files.end())
             continue;
@@ -113,4 +114,18 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
     Output("Removed Files", removed_files, true);
     Output("Modifications Not Staged For Commit", modifications_files, true);
     Output("Untracked Files", untracked_files);
+}
+
+void Status::LogStatus(const std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits) // 输出log
+{
+    for (auto it = commits.begin(); it != commits.end(); ++it)
+    {
+        Utils::message("===");
+        Utils::message("commit " + it->first.second);
+        if(it->second.vice_parent!="NULL")
+            Utils::message("Merge: "+it->second.parent.substr(0,7)+" "+it->second.vice_parent.substr(0,7));
+        Utils::message("Date: " + TextHandle::TransformTimeTag(it->first.first));
+        Utils::message(it->second.msg);
+        Utils::message("");
+    }
 }

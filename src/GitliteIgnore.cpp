@@ -12,7 +12,7 @@ int GitliteIgnore::NarrowFrontEqual(std::string s, std::string rule) // s是标�
             i += 1;
             j += 1;
         }
-        if (rule[j] == '\\')
+        else if (rule[j] == '\\')
         {
             if (j + 1 >= rule.size() || s[i] != rule[j + 1])
                 return -2;
@@ -35,7 +35,7 @@ int GitliteIgnore::NarrowFrontEqual(std::string s, std::string rule) // s是标�
 int GitliteIgnore::NarrowBackEqual(std::string s, std::string rule) // 同上,但匹配的是s的后缀s[i~s.size()-1],没有返回-2
 {
     std::vector<std::pair<bool, char>> v; // 处理之后的结果。分别表示，是否是字母，实值.不是字母只可能是?
-    for (auto i = 0; i < rule.size(); i++)
+    for (size_t i = 0; i < rule.size(); i++)
     {
         if (rule[i] == '?')
             v.push_back({false, '?'});
@@ -50,7 +50,7 @@ int GitliteIgnore::NarrowBackEqual(std::string s, std::string rule) // 同上,�
     }
     if (s.size() < v.size())
         return -2;
-    for (auto i = 0; i < v.size(); i++)
+    for (size_t i = 0; i < v.size(); i++)
     {
         if (v[v.size() - 1 - i].first)
             if (v[v.size() - 1 - i].second != s[s.size() - 1 - i])
@@ -61,13 +61,13 @@ int GitliteIgnore::NarrowBackEqual(std::string s, std::string rule) // 同上,�
 
 bool GitliteIgnore::NarrowEqual(std::string s, std::string rule) // s是标准字符串，rule是规则语法中的一段，保证r中没有匹配义的*，返回s是否能与r匹配.
 {
-    return NarrowFrontEqual(s, rule) != -2;
+    return NarrowFrontEqual(s, rule) == (int)s.size() - 1;
 }
 
 int GitliteIgnore::NarrowFind(std::string s, std::string rule) // s是标准字符串，rule是规则语法中的一段，保证r中没有匹配义的*,返回r在s中最早出现的一段在s中的末端下标，没有则返回-2
 {
     // 此处选择朴素的枚举
-    for (auto i = 0; i < s.size(); i++)
+    for (size_t i = 0; i < s.size(); i++)
     {
         int j = NarrowFrontEqual(s.substr(i), rule);
         if (j != -2)
@@ -76,7 +76,7 @@ int GitliteIgnore::NarrowFind(std::string s, std::string rule) // s是标准字�
     return -2;
 }
 
-bool GitliteIgnore::IsMatched(const std::string &s, const std::string &rule)
+bool GitliteIgnore::IsMatched(std::string s, std::string rule)
 {
     if (rule.empty())
         return s.empty();
@@ -85,7 +85,7 @@ bool GitliteIgnore::IsMatched(const std::string &s, const std::string &rule)
     if (rule == "*") // 全匹配
         return true;
     std::vector<int> v; // 存放所有*的下标，因为*的长度不定，依靠*将字符串划分为若干串,开头和结尾段必须位置对应，中间段可以调配位置
-    for (auto i = 0; i < rule.size(); i++)
+    for (size_t i = 0; i < rule.size(); i++)
     {
         if (rule[i] == '\\')
             i++;
@@ -125,7 +125,7 @@ bool GitliteIgnore::IsMatched(const std::string &s, const std::string &rule)
     // 开头结尾都是*的情形，可知至少有两个*
     l = 0;
     r = 0;
-    for (auto i = 1; i < v.size(); i++)
+    for (size_t i = 1; i < v.size(); i++)
     {
         r = NarrowFind(s.substr(l), rule.substr(v[i - 1] + 1, v[i] - v[i - 1] - 1));
         if (r == -2)
@@ -139,15 +139,16 @@ bool GitliteIgnore::IsIgnored(const std::string &file_name)
 {
     if (!TextHandle::IsExists(".gitliteignore"))
         return false;
-    std::vector<std::string> ignore_rules = TextHandle::DivideString(Utils::readContentsAsString(".gitliteignore"), '\n');
+    std::vector<std::string> ignore_rules = TextHandle::EraseEndl(TextHandle::DivideString(Utils::readContentsAsString(".gitliteignore"), '\n'));
     bool is_ignored = false;
-    for (auto i = 0; i < ignore_rules.size(); i++)
+    for (size_t i = 0; i < ignore_rules.size(); i++)
     {
         if (ignore_rules[i].empty() || ignore_rules[i][0] == '#')
             continue;
-        if (ignore_rules[i][0] == '!')
-            is_ignored &= (1 - IsMatched(file_name, ignore_rules[i].substr(1)));
-        else
-            is_ignored |= IsMatched(file_name, ignore_rules[i]);
+        if (ignore_rules[i][0] == '!' && IsMatched(file_name, ignore_rules[i].substr(1)))
+            is_ignored = false;
+        else if (ignore_rules[i][0] != '!' && IsMatched(file_name, ignore_rules[i]))
+            is_ignored = true;
     }
+    return is_ignored;
 }
