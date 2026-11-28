@@ -10,7 +10,6 @@ std::string Repository::getGitliteDir()
 
 Repository::Repository() // 初始化自动读入目前的暂存区
 {
-    head_name = GetHeadName();
     std::vector<std::string> repository_strings = TextHandle::DivideString(Utils::readContentsAsString("./.gitlite/index"), '\n');
     size_t i = 1;
     while (i < repository_strings.size())
@@ -27,19 +26,17 @@ Repository::operator bool() const // 判断暂存区是否为空
 
 std::string Repository::GetHeadPath() const
 {
-    return TextHandle::NameToHeadPath(head_name);
+    return TextHandle::NameToHeadPath(GetHeadName());
 }
 
 std::string Repository::GetHeadName() const
 {
-    return TextHandle::GetFileName(Utils::readContentsAsString("./.gitlite/HEAD"));
+    return branch.GetBranchName();
 }
 
-std::string Repository::GetCommitId()
+std::string Repository::GetCommitId() const
 {
-    if (head_name.empty())
-        head_name = GetHeadName();
-    return Utils::readContentsAsString(GetHeadPath());
+    return branch.GetCommitId();
 }
 
 const std::map<std::string, std::string> &Repository::GetStorage() const
@@ -75,6 +72,12 @@ void Repository::FileRemoved(const std::string &file_name)
 }
 
 void Repository::Clear() // 清空暂存区
+{
+    storage.clear();
+    Utils::writeContents("./.gitlite/index", "Index:");
+}
+
+void Repository::ClearIndex() // 置空索引文件，也是起到清空暂存区的作用
 {
     Utils::writeContents("./.gitlite/index", "Index:");
 }
@@ -115,22 +118,18 @@ void Repository::ListTag()
     }
 }
 
-bool Repository::BranchExist(const std::string &branch_name)
-{
-    std::vector<std::string> branches = Utils::plainFilenamesIn("./.gitlite/refs/heads/");
-    for (auto i = 0; i < branches.size(); i++)
-        if (branch_name == branches[i])
-            return true;
-    return false;
-}
-
-void Repository::CreateBranch(const std::string &branch_name, const std::string &commit_id)
-{
-    Utils::writeContents(TextHandle::NameToHeadPath(branch_name), commit_id);
-}
-
 void Repository::SwitchBranch(const std::string &branch_name)
 {
     Utils::writeContents("./.gitlite/HEAD", "ref:" + TextHandle::NameToHeadPath(branch_name));
-    head_name = branch_name;
+    branch.SetBranch(branch_name);
+}
+
+void Repository::RenewBranchHead(const std::string &commit_id) // 将当前头推进至commit_id
+{
+    branch.SetBranchHead(commit_id);
+}
+
+std::string Repository::FindForkedPoint(const std::string &branch_name)
+{
+    return branch.FindForkedPoint(branch_name);
 }

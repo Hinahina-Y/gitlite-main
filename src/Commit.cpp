@@ -3,6 +3,9 @@
 #include "../include/GitliteIgnore.h"
 #include "../include/Text.h"
 
+#include <queue>
+#include <set>
+
 // 建议类 Commit 的实现文件，可按需使用或删除。
 
 Commit::Commit()
@@ -81,6 +84,12 @@ void Commit::RenewParent(const std::string &parent_id)
     parent = parent_id;
 }
 
+void Commit::RenewParent(const std::string &parent1_id, const std::string &parent2_id)
+{
+    parent = parent1_id;
+    vice_parent = parent2_id;
+}
+
 std::string Commit::Committing(std::string commit_msg, std::time_t commit_time) // 依照commit_time写新提交而非内部的time_tag
 {
     std::string piecing_snapshot_string = PiecingSnapshot();
@@ -92,12 +101,12 @@ std::string Commit::Committing(std::string commit_msg, std::time_t commit_time) 
     return commit_id;
 }
 
-bool Commit::SameWithCurrentVersion(const std::string &FileName, const std::string &FileId)
+bool Commit::IsSameWithCurrentVersion(const std::string &FileName, const std::string &FileId) const
 {
-    return snapshot.find(FileName) != snapshot.end() && snapshot[FileName] == FileId;
+    return snapshot.find(FileName) != snapshot.end() && snapshot.at(FileName) == FileId;
 }
 
-bool Commit::IsTracking(const std::string &FileName)
+bool Commit::IsTracking(const std::string &FileName) const
 {
     return snapshot.find(FileName) != snapshot.end();
 }
@@ -107,18 +116,18 @@ const std::map<std::string, std::string> &Commit::GetTrackingFiles() const
     return snapshot;
 }
 
-void Commit::Following_parent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits)
+void Commit::FollowingParent(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits) // 从commit_id起，跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射,过程会改变该对象
 {
     parent = commit_id;
     std::string current_id = commit_id;
     do
     {
         ReadCommit(current_id);
-        commits[{time_tag, current_id}] = {msg,parent,vice_parent};
+        commits[{time_tag, current_id}] = {msg, parent, vice_parent};
         current_id = parent;
     } while (current_id != "NULL");
 }
-void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits)
+void Commit::FollowingParents(const std::string &commit_id, std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits) // 沿双亲向上，会改变自身
 {
     parent = commit_id;
     std::string current_id = commit_id;
@@ -127,18 +136,60 @@ void Commit::Following_parents(const std::string &commit_id, std::map<std::pair<
         ReadCommit(current_id);
         if (commits.find({time_tag, current_id}) != commits.end()) // 防止重复遍历
             return;
-        commits[{time_tag, current_id}] = {msg,parent,vice_parent};
+        commits[{time_tag, current_id}] = {msg, parent, vice_parent};
         current_id = parent;
         if (vice_parent != "NULL")
-            Following_parents(vice_parent, commits); // 跟随副parent向上
+            FollowingParents(vice_parent, commits); // 跟随副parent向上
         // 主枝干仍然是主parent
     } while (current_id != "NULL");
+}
+
+std::string Commit::BreadthFindAncestor(const std::string &commit_id,
+                                        const std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits) // 广度优先搜索,从commit_id起找第一个出现在commits里的祖先
+{
+    std::string current_id = commit_id;
+    ReadCommit(current_id);
+    if (commits.find({time_tag, current_id}) != commits.end())
+        return current_id;
+
+    std::queue<std::string> commit_queue;
+    Commit temp_commit;
+    std::string temp_commit_id;
+    commit_queue.push(current_id);
+    while (!commit_queue.empty())
+    {
+        current_id = commit_queue.front();
+        commit_queue.pop();
+        ReadCommit(current_id);
+        // parent一定非空，因为初始提交不会进入到这个环节
+        if (vice_parent != "NULL") // 有第二个父亲
+        {
+            current_id = parent;
+            temp_commit_id = vice_parent;
+            ReadCommit(current_id);
+            temp_commit.ReadCommit(temp_commit_id);
+            if (commits.find({time_tag, current_id}) != commits.end())
+                return current_id;
+            if (commits.find({temp_commit.time_tag, temp_commit_id}) != commits.end())
+                return temp_commit_id;
+            commit_queue.push(current_id);
+            commit_queue.push(temp_commit_id);
+        }
+        else
+        {
+            current_id = parent;
+            ReadCommit(current_id);
+            if (commits.find({time_tag, current_id}) != commits.end())
+                return current_id;
+            commit_queue.push(current_id);
+        }
+    }
 }
 
 void Commit::Log(const std::string &commit_id)
 {
     std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> commits;
-    Following_parent(commit_id, commits);
+    FollowingParent(commit_id, commits);
     Status::LogStatus(commits);
 }
 
@@ -147,10 +198,10 @@ void Commit::LogAll()
     std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> commits;
     std::vector<std::string> heads = Utils::plainFilenamesIn("./.gitlite/refs/heads/"); // 沿头节点遍历
     for (size_t i = 0; i < heads.size(); ++i)
-        Following_parents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), commits);
+        FollowingParents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), commits);
     heads = Utils::plainFilenamesIn("./.gitlite/ref/tags/"); // 沿标签
     for (size_t i = 0; i < heads.size(); ++i)
-        Following_parents(TextHandle::DivideString(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), '\r')[1], commits);
+        FollowingParents(TextHandle::DivideString(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), '\r')[1], commits);
     Status::LogStatus(commits);
 }
 
@@ -172,7 +223,7 @@ void Commit::RecoverFiles(const Commit &current_commit)
 bool Commit::ImproperRecover(const Commit &current_commit, const std::map<std::string, std::string> &storage)
 {
     for (auto it = snapshot.begin(); it != snapshot.end(); ++it)
-        if (TextHandle::IsExists(it->first) && Status::IsUntracked(current_commit, storage, it->first)) // 存在且未被跟踪
+        if (Status::IsExists(it->first) && Status::IsUntracked(current_commit, storage, it->first)) // 存在且未被跟踪
             if (!GitliteIgnore::IsIgnored(it->first))                                                   // 且没有被忽略
                 return true;
     return false;

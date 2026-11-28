@@ -5,26 +5,37 @@ std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string
 {
     return s1 + "\n" + s2 + "\n";
 }
+
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2, const std::string &s3)
 {
     return s1 + "\n" + s2 + "\n" + s3 + "\n";
 }
+
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2, const std::string &s3, const std::string &s4, const std::string &s5, const std::string &s6)
 {
     return s1 + "\n" + s2 + "\n" + s3 + "\n" + s4 + "\n" + s5 + "\n" + s6 + "\n";
 }
+
+std::string TextHandle::AddEndl(std::string s)// 在s末尾没有换行时添加换行并返回
+{
+    if(!s.empty()&&s[s.size()-1]!='\n')
+        return s+'\n';
+    return s;
+}
+
 std::vector<std::string> TextHandle::EraseEndl(const std::vector<std::string> &s)
 {
     std::vector<std::string> strings;
-    for(size_t i=0;i<s.size();i++)
+    for (size_t i = 0; i < s.size(); i++)
     {
-        size_t j=s[i].size();
-        while(j>0&&(s[i][j-1]=='\r'||s[i][j-1]=='\n'))
+        size_t j = s[i].size();
+        while (j > 0 && (s[i][j - 1] == '\r' || s[i][j - 1] == '\n'))
             j--;
-        strings.push_back(s[i].substr(0,j));
+        strings.push_back(s[i].substr(0, j));
     }
     return strings;
 }
+
 std::vector<std::string> TextHandle::DivideString(const std::string &s, unsigned char c) // 根据c将s划分成若干字符串
 {
     std::vector<std::string> strings;
@@ -40,6 +51,7 @@ std::vector<std::string> TextHandle::DivideString(const std::string &s, unsigned
         strings.push_back(s.substr(l));
     return strings;
 }
+
 std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::string> &s1, const std::vector<std::string> &s2, std::string b1, std::string b2) // s1,s2是两个按字典序排序的字符串集，将s1与s2按字典序合并（不去重）,并在对应元素后面加上后缀
 {
     std::vector<std::string> strings;
@@ -69,6 +81,7 @@ std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::s
     }
     return strings;
 }
+
 std::string TextHandle::GetFileName(const std::string &file_path)
 {
     int i = (int)file_path.size() - 1;
@@ -81,22 +94,27 @@ std::string TextHandle::GetFileName(const std::string &file_path)
     }
     return file_path.substr(i + 1);
 }
+
 std::string TextHandle::SHAToObjectPath(const std::string &s1, const std::string &s2) // 由sha值到文件目录.
 {
     return Utils::join(Utils::join("./.gitlite/objects/", s1), s2);
 }
+
 std::string TextHandle::NameToTagPath(const std::string &s)
 {
     return Utils::join("./.gitlite/refs/tags/", s);
 }
+
 std::string TextHandle::NameToHeadPath(const std::string &s)
 {
     return Utils::join("./.gitlite/refs/heads/", s);
 }
+
 std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name)
 {
     return Utils::readContentsAsString(TextHandle::NameToHeadPath(branch_name));
 }
+
 bool TextHandle::EmptyMessage(const std::string &msg)
 {
     for (size_t i = 0; i < msg.size(); ++i)
@@ -104,10 +122,9 @@ bool TextHandle::EmptyMessage(const std::string &msg)
             return false;
     return true;
 }
-bool TextHandle::IsExists(const std::string &file_name)
-{
-    return Utils::isFile(file_name);
-}
+
+
+
 std::string TextHandle::TransformTimeTag(time_t time_tag) // 将时间转化为对应时区的时间串
 {
     // 这个函数我在ai的帮助下完成

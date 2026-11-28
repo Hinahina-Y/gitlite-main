@@ -26,7 +26,7 @@ namespace Sorting
     };
 };
 
-struct LogMessage//显示Log需要的信息
+struct LogMessage // 显示Log需要的信息
 {
     std::string msg;
     std::string parent;
@@ -42,28 +42,38 @@ private:
     std::time_t time_tag;
     std::string parent;      // 储存父亲节点的commit id，没有时为NULL
     std::string vice_parent; // 储存第二个父亲节点的commit id，没有为NULL
+
     std::string PiecingSnapshot() const;
-    std::string GetCommitId() const;                   // 通过commit内容计算commit_id
+    std::string GetCommitId() const; // 通过commit内容计算commit_id
+
     void ReadCommit(const std::string &commit_id);     // 读取commit信息
     void ReadSnapshot(const std::string &snapshot_id); // 读取快照信息
 
 public:
-    Commit(const std::string &commit_id);                                                  // 根据地址读取commit信息
-    Commit();                                                                              // 默认初始化
-    void RenewSnapshot(const std::map<std::string, std::string> &storage);                 // 根据暂存区更新快照
-    void RenewParent(const std::string &parent_id);                                        // 更新父节点
-    std::string Committing(std::string commit_msg, std::time_t commit_time = 0);           // 将暂存区的更新存入快照区,并返回本轮的commit id
-    bool SameWithCurrentVersion(const std::string &file_name, const std::string &file_id); // 判断文件是否与当前版本相同
-    bool IsTracking(const std::string &file_name);                                         // 判断是否跟踪
-    const std::map<std::string, std::string> &GetTrackingFiles() const;                    // 返回当前跟踪的所有文件,即snapshot
-    void Following_parent(const std::string &commit_id,
-                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
-    void Following_parents(const std::string &commit_id,
-                           std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上
-    void Log(const std::string &commit_id);                                                                                     // 进行log的操作
-    void LogAll();                                                                                                              // 进行log的操作
-    void RecoverFile(const std::string &file_name);                                                                             // 用该提交中的内容覆盖工作区文件，需保证该提交中存在该文件
-    void RecoverFiles(const Commit& current_commit);                                                                                                        // 用该提交覆盖当前提交在工作区的文件
-    bool ImproperRecover(const Commit &current_commit, const std::map<std::string, std::string> &storage);                      // 检查分支覆盖是否有未跟踪文件被覆盖
+    Commit(const std::string &commit_id); // 根据地址读取commit信息
+    Commit();                             // 默认初始化
+
+    void RenewSnapshot(const std::map<std::string, std::string> &storage);          // 根据暂存区更新快照
+    void RenewParent(const std::string &parent_id);                                 // 更新父节点
+    void RenewParent(const std::string &parent1_id, const std::string &parent2_id); // 更新父节点
+    std::string Committing(std::string commit_msg, std::time_t commit_time = 0);    // 将暂存区的更新存入快照区,并返回本轮的commit id
+
+    bool IsSameWithCurrentVersion(const std::string &file_name, const std::string &file_id) const; // 判断文件是否与当前版本相同
+    bool IsTracking(const std::string &file_name) const;                                           // 判断是否跟踪
+    const std::map<std::string, std::string> &GetTrackingFiles() const;                            // 返回当前跟踪的所有文件,即snapshot
+
+    void FollowingParent(const std::string &commit_id,
+                         std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 从commit_id起，跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
+    void FollowingParents(const std::string &commit_id,
+                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上
+    std::string BreadthFindAncestor(const std::string &commit_id,
+                                    const std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 广度优先搜索,从commit_id起找第一个出现在commits里的祖先
+
+    void Log(const std::string &commit_id); // 进行log的操作
+    void LogAll();                          // 进行log的操作
+
+    void RecoverFile(const std::string &file_name);                                                        // 用该提交中的内容覆盖工作区文件，需保证该提交中存在该文件
+    void RecoverFiles(const Commit &current_commit);                                                       // 用目标提交覆盖当前提交在工作区的文件
+    bool ImproperRecover(const Commit &current_commit, const std::map<std::string, std::string> &storage); // 检查分支覆盖是否有未跟踪文件被覆盖
 };
 #endif // COMMIT_H

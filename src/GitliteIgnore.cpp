@@ -137,7 +137,7 @@ bool GitliteIgnore::IsMatched(std::string s, std::string rule)
 
 bool GitliteIgnore::IsIgnored(const std::string &file_name)
 {
-    if (!TextHandle::IsExists(".gitliteignore"))
+    if (!Utils::isFile(".gitliteignore"))
         return false;
     std::vector<std::string> ignore_rules = TextHandle::EraseEndl(TextHandle::DivideString(Utils::readContentsAsString(".gitliteignore"), '\n'));
     bool is_ignored = false;
