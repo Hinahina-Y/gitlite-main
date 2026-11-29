@@ -27,6 +27,8 @@ public:
     static std::string NameToRemotePath(const std::string &s);                                                                         // 将remote名转化为远程空间对应仓库的地址
     static std::string GetCommitIdFromBranchHead(const std::string branch_name, const std::string &gitlite_path = "./.gitlite/");      // 通过branch名得到头指向的commit_id
 
+    static std::vector<std::string> ListRefFiles(const std::string &dir_path);
+
     static bool EmptyMessage(const std::string &msg);                // 判断消息是否为空
     static std::string TransformTimeTag(time_t timetag);             // 将时间转化为对应时区的时间串
     static std::string ParsingRevision(const std::string &revision); // 将revision分析，返回对应的commit_id,返回结果开头为'\n'时表示无法解析

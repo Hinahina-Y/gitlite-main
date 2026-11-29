@@ -2,7 +2,6 @@
 #include "../include/GitliteIgnore.h"
 #include "../include/Utils.h"
 #include "../include/Text.h"
-#include "../include/BranchNames.h"
 
 #include <vector>
 #include <set>
@@ -19,7 +18,7 @@ void Status::Output(const std::string &title, const std::vector<std::string> &st
 void Status::OutputBranches(const Repository &repository)
 {
     Utils::message("=== Branches ===");
-    std::vector<std::string> branches = ListRefFiles("./.gitlite/refs/heads/"); // 递归枚举，支持形如 R1/master 的远程跟踪分支
+    std::vector<std::string> branches = TextHandle::ListRefFiles("./.gitlite/refs/heads/"); // 递归枚举，支持形如 R1/master 的远程跟踪分支
     for (const auto &branch_name : branches)
     {
         if (repository.GetHeadName() == branch_name)

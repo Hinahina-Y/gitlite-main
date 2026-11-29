@@ -2,7 +2,6 @@
 #include "../include/Status.h"
 #include "../include/GitliteIgnore.h"
 #include "../include/Text.h"
-#include "../include/BranchNames.h"
 
 #include <queue>
 #include <set>
@@ -227,18 +226,18 @@ void Commit::LogAll() // 从所有本地分支、远程跟踪分支和标签出�
 {
     std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> commits;
 
-    // 1) 本地分支与远程跟踪分支：refs/heads 下递归枚举（fetch 生成的 R1/master 这类名字包含 /）
-    std::vector<std::string> heads = ListRefFiles("./.gitlite/refs/heads/");
+    // 本地分支与远程跟踪分支：refs/heads 下递归枚举（fetch 生成的 R1/master 这类名字包含 /）
+    std::vector<std::string> heads = TextHandle::ListRefFiles("./.gitlite/refs/heads/");
     for (size_t i = 0; i < heads.size(); ++i)
         FollowingParents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/heads/", heads[i])), commits);
 
-    // 2) 若存在单独存放的远程引用目录 refs/remotes/，同样纳入可达集合（防御性处理）
-    std::vector<std::string> remotes = ListRefFiles("./.gitlite/refs/remotes/");
+    // 若存在单独存放的远程引用目录 refs/remotes/，同样纳入可达集合（防御性处理）
+    std::vector<std::string> remotes = TextHandle::ListRefFiles("./.gitlite/refs/remotes/");
     for (size_t i = 0; i < remotes.size(); ++i)
         FollowingParents(Utils::readContentsAsString(Utils::join("./.gitlite/refs/remotes/", remotes[i])), commits);
 
-    // 3) 标签：refs/tags 下的轻量标签文件内容为 "tag 名 + 换行 + commit id"
-    std::vector<std::string> tags = ListRefFiles("./.gitlite/refs/tags/");
+    // 标签：refs/tags 下的轻量标签文件内容为 "tag 名 + 换行 + commit id"
+    std::vector<std::string> tags = TextHandle::ListRefFiles("./.gitlite/refs/tags/");
     for (const auto& tag:tags)
     {
         std::vector<std::string> tag_strings = TextHandle::DivideString(Utils::readContentsAsString(TextHandle::NameToTagPath(tag)), '\n');
