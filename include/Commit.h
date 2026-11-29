@@ -3,6 +3,7 @@
 
 #include <string>
 #include <map>
+#include <vector>
 #include <ctime>
 
 // 建议类：抽象一次提交（消息、时间戳、父提交、文件快照），可自由设计或删除。
@@ -26,18 +27,25 @@ namespace Sorting
     };
 };
 
-struct LogMessage // 显示Log需要的信息
+struct LogMessage // 显示Log需要的额外信息
 {
     std::string msg;
     std::string parent;
     std::string vice_parent;
 };
 
+struct LogEntry // log 输出的一条记录
+{
+    std::string commit_id;
+    std::time_t time_tag;
+    LogMessage log_msg;
+};
+
 class Commit
 {
 private:
     std::string msg;                             // 储存消息的实值
-    std::map<std::string, std::string> snapshot; // 储存文件名->blog id的对
+    std::map<std::string, std::string> snapshot; // 储存文件名->blob id的对
     std::string snapshot_id;                     // 存储snapshot的sha1 id
     std::time_t time_tag;
     std::string parent;      // 储存父亲节点的commit id，没有时为NULL
@@ -67,9 +75,9 @@ public:
     std::time_t GetTimeTag() const;//返回提交时间戳
 
     void FollowingParent(const std::string &commit_id,
-                         std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 从commit_id起，跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射
+                         std::vector<LogEntry> &commits); // 从commit_id起沿第一父提交向上，按遍历顺序记录
     void FollowingParents(const std::string &commit_id,
-                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上
+                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 跟随两个parents向上,会按时间排序
     std::string BreadthFindAncestor(const std::string &commit_id,
                                     const std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 广度优先搜索,从commit_id起找第一个出现在commits里的祖先
 

@@ -44,11 +44,11 @@ const std::map<std::string, std::string> &Repository::GetStorage() const
     return storage;
 }
 
-void Repository::WriteBlogs(std::string file_name, std::string file_id) const
+void Repository::WriteBlobs(std::string file_name, std::string file_id) const
 {
-    if (Utils::isFile(TextHandle::SHAToObjectPath("blog", file_id))) // 已经有blog,则不重复保存
+    if (Utils::isFile(TextHandle::SHAToObjectPath("blob", file_id))) // 已经有blob,则不重复保存
         return;
-    Utils::writeContents(TextHandle::SHAToObjectPath("blog", file_id), Utils::readContents(file_name)); // 写入
+    Utils::writeContents(TextHandle::SHAToObjectPath("blob", file_id), Utils::readContents(file_name)); // 写入
 }
 
 bool Repository::IsStoraged(const std::string &file_name)
@@ -74,20 +74,20 @@ void Repository::FileRemoved(const std::string &file_name)
 void Repository::Clear() // 清空暂存区
 {
     storage.clear();
-    Utils::writeContents("./.gitlite/index", "Index:");
+    Utils::writeContents("./.gitlite/index", "Index:\n");
 }
 
 void Repository::ClearIndex() // 置空索引文件，也是起到清空暂存区的作用
 {
-    Utils::writeContents("./.gitlite/index", "Index:");
+    Utils::writeContents("./.gitlite/index", "Index:\n");
 }
 
 void Repository::RenewStorage()
 {
     std::string repository_string = "Index:\n";
-    for (auto it = storage.begin(); it != storage.end(); ++it)
+    for (const auto& [file_name,blob_id]:storage)
     {
-        repository_string += TextHandle::JoinWithNewline(it->first, it->second);
+        repository_string += TextHandle::JoinWithNewline(file_name, blob_id);
     }
     Utils::writeContents("./.gitlite/index", repository_string);
 }

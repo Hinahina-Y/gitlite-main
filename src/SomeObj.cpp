@@ -31,7 +31,7 @@ void SomeObj::add(const std::string &file_name)
     // TODO: 将文件的当前内容加入暂存区
     Repository repository;
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
-    if (!Status::IsExist(file_name))                // 错误处理
+    if (!Status::IsExist(file_name))                 // 错误处理
         Utils::exitWithMessage("File does not exist.");
     // 未被跟踪且被忽略，静默处理
     if (Status::IsUntracked(current_commit, repository, file_name) && GitliteIgnore::IsIgnored(file_name))
@@ -43,7 +43,7 @@ void SomeObj::add(const std::string &file_name)
     else
     {
         repository.Add(file_name, file_id);        // 加入索引表
-        repository.WriteBlogs(file_name, file_id); // 存储blog文件
+        repository.WriteBlobs(file_name, file_id); // 存储blob文件
     }
     repository.RenewStorage();
 }
@@ -72,13 +72,14 @@ void SomeObj::rm(const std::string &file_name)
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
     if (current_commit.IsTracking(file_name))        // 跟踪中，直接删除文件
     {
-        if (Utils::restrictedDelete(file_name)) // 成功删除
+        if (!Status::IsExist(file_name) || Utils::restrictedDelete(file_name)) // 已经消失或者成功删除
             repository.FileRemoved(file_name);
     }
     else if (repository.IsStoraged(file_name)) // 添加，未被提交跟踪
         repository.CancelAdd(file_name);
     else // 错误处理
         Utils::exitWithMessage("No reason to remove the file.");
+    repository.RenewStorage();
 }
 
 // ---------------- Subtask 2：log / global-log / tag ----------------
@@ -93,10 +94,9 @@ void SomeObj::log()
 
 void SomeObj::globalLog()
 {
-    // TODO: 从所有本地分支、远程跟踪分支和标签出发，输出全部可达提交并按规范排序
+    // 从所有本地分支、远程跟踪分支和标签出发，输出全部可达提交并按规范排序
     Commit loging_commit;
-    loging_commit.LogAll();
-    // 远程分支先没完成
+    loging_commit.LogAll(); // 远程跟踪分支 R1/xxx 与合并提交的第二父均已纳入可达遍历
 }
 
 void SomeObj::listTags()
@@ -226,23 +226,30 @@ void SomeObj::merge(const std::string &branch_name)
         Utils::exitWithMessage("A branch with that name does not exist.");
     if (repository.GetHeadName() == branch_name) // 错误判断3
         Utils::exitWithMessage("Cannot merge a branch with itself.");
-    // 寻找分割点
-    std::string commit_id = repository.FindForkedPoint(branch_name);
-    // 若分割点是给定分支的头
-    if (Branch::IsBranchHead(branch_name, commit_id))
+    // 寻找分割点,fork_point记录commit_id
+    std::string fork_point = repository.FindForkedPoint(branch_name);
+    // 若分割点是给定分支的头，说明给定分支是当前分支的祖先
+    if (Branch::IsBranchHead(branch_name, fork_point))
         Utils::exitWithMessage("Given branch is an ancestor of the current branch.");
-    // 若分割点是当前分支的头,是fast-forward
-    if (Branch::IsBranchHead(repository.GetHeadName(), commit_id))
+    // 若分割点是当前分支的头，则是 fast-forward
+    if (Branch::IsBranchHead(repository.GetHeadName(), fork_point))
     {
-        Status::Reset(commit_id); // reset,自带未跟踪检查处理
+        Status::Reset(TextHandle::GetCommitIdFromBranchHead(branch_name)); // reset,自带未跟踪检查处理
         Utils::exitWithMessage("Current branch fast-forwarded.");
     }
-    // 普通合并
-    Status::Merge(repository.GetHeadName(), branch_name, commit_id, repository);
-    Commit merged_commit(repository.GetCommitId());       // 先获得当前提交内容
-    merged_commit.RenewSnapshot(repository.GetStorage()); // 合并快照区
-    commit_id = merged_commit.Committing("Merged " + branch_name + " into " + repository.GetHeadName() + ".", std::time(nullptr));
-    repository.RenewBranchHead(commit_id);
+    // 普通合并：先应用文件规则，再创建带两个父提交的合并提交
+    std::string current_head = repository.GetCommitId();
+    std::string target_head = TextHandle::GetCommitIdFromBranchHead(branch_name);
+    std::string current_branch_name = repository.GetHeadName();
+    Status::Merge(current_head, target_head, fork_point, repository);
+
+    Commit merged_commit(current_head);                        // 以当前提交为基准
+    merged_commit.RenewSnapshot(repository.GetStorage());      // 应用合并后的暂存区
+    merged_commit.RenewParent(current_head, target_head);      // 第一父为当前头，第二父为给定分支头
+    repository.Clear();                                        // 合并提交后清空暂存区
+    std::string merged_id = merged_commit.Committing(
+        "Merged " + branch_name + " into " + current_branch_name + ".", std::time(nullptr));
+    repository.RenewBranchHead(merged_id);
 }
 
 // ---------------- Bonus-1：add-remote / rm-remote / push / fetch / pull ----------------
@@ -259,7 +266,7 @@ void SomeObj::addRemote(const std::string &remote_name, const std::string &gitli
 void SomeObj::rmRemote(const std::string &remote_name)
 {
     // TODO: 删除远程仓库信息
-    if(!Remote::RemoteExist(remote_name))
+    if (!Remote::RemoteExist(remote_name))
         Utils::exitWithMessage("A remote with that name does not exist.");
     Remote remote(remote_name);
     remote.RemoveRemote();
@@ -267,27 +274,24 @@ void SomeObj::rmRemote(const std::string &remote_name)
 
 void SomeObj::push(const std::string &remote_name, const std::string &remote_branch_name)
 {
-    // TODO: 将当前分支的提交推送到远程分支
-    if(!Remote::RemoteExist(remote_name))
-        Utils::exitWithMessage("A remote with that name does not exist.");
+    if (!Remote::RemoteExist(remote_name)) // 未 add-remote 的远程名统一报 Remote directory not found.
+        Utils::exitWithMessage("Remote directory not found.");
     Remote remote(remote_name);
     remote.Push(remote_branch_name);
 }
 
 void SomeObj::fetch(const std::string &remote_name, const std::string &remote_branch_name)
 {
-    // TODO: 将远程分支的提交与 blob 复制到本地
-    if(!Remote::RemoteExist(remote_name))
-        Utils::exitWithMessage("A remote with that name does not exist.");
+    if (!Remote::RemoteExist(remote_name)) // 未 add-remote 的远程名统一报 Remote directory not found.
+        Utils::exitWithMessage("Remote directory not found.");
     Remote remote(remote_name);
     remote.Fetch(remote_branch_name);
 }
 
 void SomeObj::pull(const std::string &remote_name, const std::string &remote_branch_name)
 {
-    // TODO: fetch 后将取回的分支合并到当前分支
-    fetch(remote_name,remote_branch_name);
-    merge(remote_name+"/"+remote_branch_name);
+    fetch(remote_name, remote_branch_name); // 先 fetch，成功后才检查并执行 merge
+    merge(remote_name + "/" + remote_branch_name);
 }
 
 // ---------------- Bonus-2：diff / show ----------------

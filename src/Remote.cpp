@@ -14,6 +14,8 @@ void Remote::ReadRemotePath() // 从本地文件中获得remote仓库地址,需�
     if (!RemoteExist(name))
         throw GitliteException("Failed when trying to read an unexisting remote file.");
     path = Utils::readContentsAsString(TextHandle::NameToRemotePath(name));
+    if (!path.empty() && path.back() != '/') // 内部统一补全尾斜杠；保存的内容保持原样
+        path += '/';
 }
 
 bool Remote::NamespaceConfilt()
@@ -41,44 +43,40 @@ void Remote::RemoveRemote() // 删除本地的该remote指针
     remove(TextHandle::NameToRemotePath(name).c_str());
 }
 
-void Remote::UploadAll()
+void Remote::UploadAll() // 将本地对象库中的全部对象复制到远程对象库，不覆盖远程已有对象
 {
-    std::vector<std::string> files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath("blog", ""));
-    for (size_t i = 0; i < files.size(); i++)
+    const char *types[] = {"blob", "commit", "snapshot"};
+    for (int t = 0; t < 3; ++t)
     {
-        if (!Utils::isFile(TextHandle::SHAToObjectPath("blog", files[i], path)))
-            Utils::writeContents(TextHandle::SHAToObjectPath("blog", files[i], path), Utils::readContents(TextHandle::SHAToObjectPath("blog", files[i])));
-    }
-
-    files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath("commit", ""));
-    for (size_t i = 0; i < files.size(); i++)
-    {
-        if (!Utils::isFile(TextHandle::SHAToObjectPath("commit", files[i], path)))
-            Utils::writeContents(TextHandle::SHAToObjectPath("commit", files[i], path), Utils::readContents(TextHandle::SHAToObjectPath("blog", files[i])));
+        std::vector<std::string> files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath(types[t], ""));
+        for (size_t i = 0; i < files.size(); ++i)
+        {
+            std::string file_id = TextHandle::SHAToObjectPath(types[t], files[i], path);
+            if (!Utils::isFile(file_id))
+                Utils::writeContents(file_id, Utils::readContents(TextHandle::SHAToObjectPath(types[t], files[i])));
+        }
     }
 }
 
-void Remote::DownloadAll()
+void Remote::DownloadAll() // 将远程对象库中的全部对象复制到本地对象库，不覆盖本地已有对象
 {
-    std::vector<std::string> files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath("blog", "", path));
-    for (size_t i = 0; i < files.size(); i++)
+    const char *types[] = {"blob", "commit", "snapshot"};
+    for (int t = 0; t < 3; ++t)
     {
-        if (!Utils::isFile(TextHandle::SHAToObjectPath("blog", files[i])))
-            Utils::writeContents(TextHandle::SHAToObjectPath("blog", files[i]), Utils::readContents(TextHandle::SHAToObjectPath("blog", files[i], path)));
-    }
-
-    files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath("commit", "", path));
-    for (size_t i = 0; i < files.size(); i++)
-    {
-        if (!Utils::isFile(TextHandle::SHAToObjectPath("commit", files[i])))
-            Utils::writeContents(TextHandle::SHAToObjectPath("commit", files[i]), Utils::readContents(TextHandle::SHAToObjectPath("blog", files[i], path)));
+        std::vector<std::string> files = Utils::plainFilenamesIn(TextHandle::SHAToObjectPath(types[t], "", path));
+        for (size_t i = 0; i < files.size(); ++i)
+        {
+            std::string file_id = TextHandle::SHAToObjectPath(types[t], files[i]);
+            if (!Utils::isFile(file_id))
+                Utils::writeContents(file_id, Utils::readContents(TextHandle::SHAToObjectPath(types[t], files[i], path)));
+        }
     }
 }
 
 void Remote::Push(const std::string &remote_branch_name)
 {
     ReadRemotePath();
-    if (!RemoteGitliteExist())//远程仓库不存在
+    if (!RemoteGitliteExist()) // 远程仓库不存在
         Utils::exitWithMessage("Remote directory not found.");
     Branch local_branch;
     Commit current_commit(local_branch.GetCommitId());
@@ -99,7 +97,7 @@ void Remote::Push(const std::string &remote_branch_name)
         UploadAll();
         remote_branch.SaveBranchHead(local_branch.GetCommitId(), path);
     }
-    else//没有对应分支
+    else // 没有对应分支
     {
         UploadAll();
         Branch::CreateNewBranch(remote_branch_name, local_branch.GetCommitId(), path);
@@ -111,10 +109,9 @@ void Remote::Fetch(const std::string &remote_branch_name)
     ReadRemotePath();
     if (!RemoteGitliteExist())
         Utils::exitWithMessage("Remote directory not found.");
-    if(!Branch::BranchExist(remote_branch_name,path))//没有对应分支
+    if (!Branch::BranchExist(remote_branch_name, path)) // 远程没有对应分支
         Utils::exitWithMessage("That remote does not have that branch.");
-    Branch local_branch;
     Branch remote_branch(path, remote_branch_name);
-    DownloadAll();
-    local_branch.CreateNewBranch(name+"/"+remote_branch_name,remote_branch.GetCommitId());
+    DownloadAll(); // 先复制对象，再更新远程跟踪分支
+    Branch::CreateNewBranch(name + "/" + remote_branch_name, remote_branch.GetCommitId());
 }

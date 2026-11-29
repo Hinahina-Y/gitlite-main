@@ -17,10 +17,10 @@ std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string
     return s1 + "\n" + s2 + "\n" + s3 + "\n" + s4 + "\n" + s5 + "\n" + s6 + "\n";
 }
 
-std::string TextHandle::AddEndl(std::string s)// 在s末尾没有换行时添加换行并返回
+std::string TextHandle::AddEndl(std::string s) // 在s末尾没有换行时添加换行并返回
 {
-    if(!s.empty()&&s[s.size()-1]!='\n')
-        return s+'\n';
+    if (!s.empty() && s[s.size() - 1] != '\n')
+        return s + '\n';
     return s;
 }
 
@@ -85,31 +85,31 @@ std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::s
 
 bool TextHandle::IsGitlite(const std::string &path)
 {
-    std::vector<std::string> divided_path=DivideString(path,'/');
-    if(path.empty()||path[path.size()-1]!='/'||divided_path.empty()||divided_path[divided_path.size()-1]!=".gitlite")
+    std::vector<std::string> divided_path = DivideString(path, '/');
+    if (path.empty() || path[path.size() - 1] != '/' || divided_path.empty() || divided_path[divided_path.size() - 1] != ".gitlite")
         return false;
     return true;
 }
 
-std::string TextHandle::SHAToObjectPath(const std::string &s1, const std::string &s2,const std::string &gitlite_path) // 由sha值到文件目录.
+std::string TextHandle::SHAToObjectPath(const std::string &s1, const std::string &s2, const std::string &gitlite_path) // 由sha值到文件目录.
 {
-    if(!IsGitlite(gitlite_path))
+    if (!IsGitlite(gitlite_path))
         throw GitliteException("Not a gitlite path");
-    return Utils::join(Utils::join(gitlite_path,"objects/", s1), s2);
+    return Utils::join(Utils::join(gitlite_path, "objects/", s1), s2);
 }
 
-std::string TextHandle::NameToTagPath(const std::string &s,const std::string &gitlite_path)
+std::string TextHandle::NameToTagPath(const std::string &s, const std::string &gitlite_path)
 {
-    if(!IsGitlite(gitlite_path))
+    if (!IsGitlite(gitlite_path))
         throw GitliteException("Not a gitlite path");
-    return Utils::join(gitlite_path,"refs/tags/", s);
+    return Utils::join(gitlite_path, "refs/tags/", s);
 }
 
-std::string TextHandle::NameToBranchPath(const std::string &s,const std::string &gitlite_path)
+std::string TextHandle::NameToBranchPath(const std::string &s, const std::string &gitlite_path)
 {
-    if(!IsGitlite(gitlite_path))
+    if (!IsGitlite(gitlite_path))
         throw GitliteException("Not a gitlite path");
-    return Utils::join(gitlite_path,"refs/heads/", s);
+    return Utils::join(gitlite_path, "refs/heads/", s);
 }
 
 std::string TextHandle::NameToRemotePath(const std::string &s)
@@ -117,9 +117,9 @@ std::string TextHandle::NameToRemotePath(const std::string &s)
     return Utils::join("./.gitlite/refs/remote/", s);
 }
 
-std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name,const std::string &gitlite_path)
+std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name, const std::string &gitlite_path)
 {
-    return Utils::readContentsAsString(TextHandle::NameToBranchPath(branch_name,gitlite_path));
+    return Utils::readContentsAsString(TextHandle::NameToBranchPath(branch_name, gitlite_path));
 }
 
 bool TextHandle::EmptyMessage(const std::string &msg)
@@ -129,8 +129,6 @@ bool TextHandle::EmptyMessage(const std::string &msg)
             return false;
     return true;
 }
-
-
 
 std::string TextHandle::TransformTimeTag(time_t time_tag) // 将时间转化为对应时区的时间串
 {
@@ -147,12 +145,13 @@ std::string TextHandle::TransformTimeTag(time_t time_tag) // 将时间转化为�
 std::string TextHandle::ParsingRevision(const std::string &revision)
 {
     std::vector<std::string> tags = Utils::plainFilenamesIn("./.gitlite/refs/tags/");
-    for (size_t i = 0; i < tags.size(); i++) // 处理是tag名称的情况
-        if (revision == tags[i])
-            return DivideString(Utils::readContentsAsString(NameToTagPath(tags[i])), '\n')[1]; // 返回commit_id
-    std::vector<std::string> files = Utils::plainFilenamesIn("./.gitlite/object/commit/");
-    for (size_t i = 0; i < files.size(); i++)
-        if (revision == files[i].substr(0, revision.size()))
-            return files[i];
+    for (const auto &tag : tags) // 处理是tag名称的情况
+        if (revision == tag)
+            return DivideString(Utils::readContentsAsString(NameToTagPath(tag)), '\n')[1]; // 返回commit_id
+
+    std::vector<std::string> files = Utils::plainFilenamesIn("./.gitlite/objects/commit/");
+    for (const auto &file : files)
+        if (revision == file.substr(0, revision.size()))
+            return file;
     return "\n";
 }
