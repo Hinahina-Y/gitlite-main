@@ -1,8 +1,9 @@
 #include "../include/SomeObj.h"
 #include "../include/Utils.h"
 #include "../include/Status.h"
-#include "../include/Text.h"
+#include "../include/Remote.h"
 #include "../include/GitliteIgnore.h"
+#include "../include/Text.h"
 
 SomeObj::SomeObj() {}
 
@@ -19,7 +20,7 @@ void SomeObj::init()
     Commit init_commit;                                               // 创建初始提交
     std::string commit_id = init_commit.Committing("initial commit"); // 完成初始提交并获得初始commit id
     Utils::writeContents("./.gitlite/refs/heads/master", commit_id);  // 创建branch-master并将初始commit id写入其中
-    Utils::writeContents("./.gitlite/HEAD", "ref:refs/heads/master"); // 创建管理当前头文件的HEAD并将master写入其中
+    Utils::writeContents("./.gitlite/HEAD", "refs/heads/master");     // 创建管理当前头文件的HEAD并将master写入其中
     Utils::writeContents("./.gitlite/index", "Index:\n");             // 创造管理暂存区的index文件并置空
     // 此处不设置repository是因为repository初始化时默认读取上述文件，因此手动创建
     return;
@@ -30,7 +31,7 @@ void SomeObj::add(const std::string &file_name)
     // TODO: 将文件的当前内容加入暂存区
     Repository repository;
     Commit current_commit(repository.GetCommitId()); // 获得上一轮的commit信息
-    if (!Status::IsExists(file_name))            // 错误处理
+    if (!Status::IsExist(file_name))                // 错误处理
         Utils::exitWithMessage("File does not exist.");
     // 未被跟踪且被忽略，静默处理
     if (Status::IsUntracked(current_commit, repository, file_name) && GitliteIgnore::IsIgnored(file_name))
@@ -45,7 +46,6 @@ void SomeObj::add(const std::string &file_name)
         repository.WriteBlogs(file_name, file_id); // 存储blog文件
     }
     repository.RenewStorage();
-    // 还没有完成标记处理和删除处理
 }
 
 void SomeObj::commit(const std::string &msg)
@@ -141,7 +141,7 @@ void SomeObj::branch(const std::string &branch_name)
 {
     // TODO: 新建指向当前提交的分支，不切换
     Branch branch;
-    if (Branch::BranchExist(branch_name))
+    if (Branch::NamespaceConfilt(branch_name))
         Utils::exitWithMessage("A branch with that name already exists.");
     Branch::CreateNewBranch(branch_name, branch.GetCommitId());
 }
@@ -154,7 +154,8 @@ void SomeObj::rmBranch(const std::string &branch_name)
         Utils::exitWithMessage("A branch with that name does not exist.");
     if (branch_name == branch.GetBranchName())
         Utils::exitWithMessage("Cannot remove the current branch.");
-    remove(TextHandle::NameToHeadPath(branch_name).c_str()); // 删除存储分支头的文件
+    Branch remove_branch(branch_name);
+    remove_branch.RemoveBranch(); // 删除分支指针文件
 }
 
 // ---------------- Subtask 4：checkout / reset ----------------
@@ -246,29 +247,47 @@ void SomeObj::merge(const std::string &branch_name)
 
 // ---------------- Bonus-1：add-remote / rm-remote / push / fetch / pull ----------------
 
-void SomeObj::addRemote(const std::string &, const std::string &)
+void SomeObj::addRemote(const std::string &remote_name, const std::string &gitlite_path)
 {
     // TODO: 保存远程仓库地址
+    Remote remote(remote_name);
+    if (remote.NamespaceConfilt())
+        Utils::exitWithMessage("A remote with that name already exists.");
+    remote.SaveRemotePath(gitlite_path);
 }
 
-void SomeObj::rmRemote(const std::string &)
+void SomeObj::rmRemote(const std::string &remote_name)
 {
     // TODO: 删除远程仓库信息
+    if(!Remote::RemoteExist(remote_name))
+        Utils::exitWithMessage("A remote with that name does not exist.");
+    Remote remote(remote_name);
+    remote.RemoveRemote();
 }
 
-void SomeObj::push(const std::string &, const std::string &)
+void SomeObj::push(const std::string &remote_name, const std::string &remote_branch_name)
 {
     // TODO: 将当前分支的提交推送到远程分支
+    if(!Remote::RemoteExist(remote_name))
+        Utils::exitWithMessage("A remote with that name does not exist.");
+    Remote remote(remote_name);
+    remote.Push(remote_branch_name);
 }
 
-void SomeObj::fetch(const std::string &, const std::string &)
+void SomeObj::fetch(const std::string &remote_name, const std::string &remote_branch_name)
 {
     // TODO: 将远程分支的提交与 blob 复制到本地
+    if(!Remote::RemoteExist(remote_name))
+        Utils::exitWithMessage("A remote with that name does not exist.");
+    Remote remote(remote_name);
+    remote.Fetch(remote_branch_name);
 }
 
-void SomeObj::pull(const std::string &, const std::string &)
+void SomeObj::pull(const std::string &remote_name, const std::string &remote_branch_name)
 {
     // TODO: fetch 后将取回的分支合并到当前分支
+    fetch(remote_name,remote_branch_name);
+    merge(remote_name+"/"+remote_branch_name);
 }
 
 // ---------------- Bonus-2：diff / show ----------------

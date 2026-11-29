@@ -19,10 +19,13 @@ public:
 
     static std::string GetFileName(const std::string &file_path); // 通过file_path，截取处在末端的file_name,如果是文件夹返回
 
-    static std::string SHAToObjectPath(const std::string &s1, const std::string &s2); // s1为object类型,s2为id
-    static std::string NameToTagPath(const std::string &s);                           // 将tag_name转为tag文件的地址
-    static std::string NameToHeadPath(const std::string &s);                          // 将branch名转化为branch头文件的地址
-    static std::string GetCommitIdFromBranchHead(const std::string branch_name);      // 通过branch名得到头指向的commit_id
+    static bool IsGitlite(const std::string &path);//会检查是否是.gitlite路径
+
+    static std::string SHAToObjectPath(const std::string &s1, const std::string &s2, const std::string &gitlite_path = "./.gitlite/"); // s1为object类型,s2为id
+    static std::string NameToTagPath(const std::string &s, const std::string &gitlite_path = "./.gitlite/");                           // 将tag_name转为tag文件的地址
+    static std::string NameToBranchPath(const std::string &s, const std::string &gitlite_path = "./.gitlite/");                        // 将branch名转化为对应branch头文件的地址
+    static std::string NameToRemotePath(const std::string &s);                                                                         // 将remote名转化为远程空间对应仓库的地址
+    static std::string GetCommitIdFromBranchHead(const std::string branch_name, const std::string &gitlite_path = "./.gitlite/");      // 通过branch名得到头指向的commit_id
 
     static bool EmptyMessage(const std::string &msg);                // 判断消息是否为空
     static std::string TransformTimeTag(time_t timetag);             // 将时间转化为对应时区的时间串

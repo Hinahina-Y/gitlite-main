@@ -53,6 +53,8 @@ public:
     Commit(const std::string &commit_id); // 根据地址读取commit信息
     Commit();                             // 默认初始化
 
+    static bool CommitExist(const std::string &commit_id);//根据id判断对应Id的commit是否存在
+
     void RenewSnapshot(const std::map<std::string, std::string> &storage);          // 根据暂存区更新快照
     void RenewParent(const std::string &parent_id);                                 // 更新父节点
     void RenewParent(const std::string &parent1_id, const std::string &parent2_id); // 更新父节点
@@ -61,6 +63,8 @@ public:
     bool IsSameWithCurrentVersion(const std::string &file_name, const std::string &file_id) const; // 判断文件是否与当前版本相同
     bool IsTracking(const std::string &file_name) const;                                           // 判断是否跟踪
     const std::map<std::string, std::string> &GetTrackingFiles() const;                            // 返回当前跟踪的所有文件,即snapshot
+
+    std::time_t GetTimeTag() const;//返回提交时间戳
 
     void FollowingParent(const std::string &commit_id,
                          std::map<std::pair<std::time_t, std::string>, LogMessage, Sorting::TimeStringComparator> &commits); // 从commit_id起，跟着主parent向上,并将内容存入commits中，commits存储时间+id->message的映射

@@ -44,7 +44,7 @@ bool Status::IsUntracked(const Commit &commit, const Repository &repository, con
     return IsUntracked(commit, repository.GetStorage(), file_name);
 }
 
-bool Status::IsExists(const std::string &file_name) // 判断文件是否存在于工作区.这个可以用Utils里的函数直接实现，写这个函数仅仅是为了和Commit和Repository里的存在函数对齐
+bool Status::IsExist(const std::string &file_name) // 判断文件是否存在于工作区.这个可以用Utils里的函数直接实现，写这个函数仅仅是为了和Commit和Repository里的存在函数对齐
 {
     return Utils::isFile(file_name);
 }
@@ -70,27 +70,31 @@ bool Status::IsSameStatus(const Commit &commit1, const Commit &commit2, std::str
 
 void Status::ListStatus(const Commit &commit, const Repository &repository)
 {
+    //=== Branches ====
     OutputBranches(repository);
+
     const std::map<std::string, std::string> &tracking_files = commit.GetTrackingFiles();
     const std::map<std::string, std::string> &storaged_files = repository.GetStorage();
+
     const std::vector<std::string> work_files = Utils::plainFilenamesIn("./");
     std::vector<std::string> staged_files, removed_files, untracked_files; // 进行分类
     std::vector<std::string> modified_files, deleted_files;
-    std::set<std::string> classified_files;                                  // 避免重复分类
+    std::set<std::string> classified_files; // 避免重复分类
+
     for (auto it = tracking_files.begin(); it != tracking_files.end(); ++it) // 对于已跟踪的所有文件
     {
         if (storaged_files.find(it->first) != storaged_files.end())
         {
             if (storaged_files.at(it->first) == "NULL") // 文件待删除
             {
-                if (IsExists(it->first)) // 若不知情地情况下被重建
+                if (IsExist(it->first)) // 若不知情地情况下被重建
                     untracked_files.push_back(it->first);
                 else
                     removed_files.push_back(it->first);
             }
             else // 文件被add
             {
-                if (!IsExists(it->first)) // 不知情下被删除
+                if (!IsExist(it->first)) // 不知情下被删除
                     deleted_files.push_back(it->first);
                 else if (storaged_files.at(it->first) == Utils::sha1(Utils::readContents(it->first))) // 文件没有被再次修改
                     staged_files.push_back(it->first);
@@ -100,7 +104,7 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
         }
         else // 文件没有被add
         {
-            if (!IsExists(it->first)) // 不知情下被删除
+            if (!IsExist(it->first)) // 不知情下被删除
                 deleted_files.push_back(it->first);
             else if (it->second == Utils::sha1(Utils::readContents(it->first))) // 文件没有被再次修改
                 staged_files.push_back(it->first);
@@ -109,11 +113,12 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
         }
         classified_files.insert(it->first);
     }
+
     for (auto it = storaged_files.begin(); it != storaged_files.end(); ++it)
     {
         if (classified_files.find(it->first) != classified_files.end())
             continue;
-        if (!IsExists(it->first)) // 不知情下被删除
+        if (!IsExist(it->first)) // 不知情下被删除
             deleted_files.push_back(it->first);
         else if (storaged_files.at(it->first) == Utils::sha1(Utils::readContents(it->first))) // 文件没有被再次修改
             staged_files.push_back(it->first);
@@ -122,6 +127,7 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
         // 不会有待删除标记
         classified_files.insert(it->first);
     }
+
     for (size_t i = 0; i < work_files.size(); i++) // 工作区
     {
         if (classified_files.find(work_files[i]) != classified_files.end())
@@ -129,12 +135,14 @@ void Status::ListStatus(const Commit &commit, const Repository &repository)
         if (!GitliteIgnore::IsIgnored(work_files[i])) // 若没有被忽略
             untracked_files.push_back(work_files[i]);
     }
+
     std::sort(staged_files.begin(), staged_files.end());
     std::sort(removed_files.begin(), removed_files.end());
     std::sort(untracked_files.begin(), untracked_files.end());
     std::sort(modified_files.begin(), modified_files.end());
     std::sort(deleted_files.begin(), deleted_files.end());
     std::vector<std::string> modifications_files = TextHandle::MergeSortedStrings(modified_files, deleted_files, " (modified)", " (deleted)");
+
     Output("Staged Files", staged_files, true);
     Output("Removed Files", removed_files, true);
     Output("Modifications Not Staged For Commit", modifications_files, true);
@@ -157,19 +165,21 @@ void Status::LogStatus(const std::map<std::pair<std::time_t, std::string>, LogMe
 
 std::string Status::MergeConflictFile(const std::string &file1_id, const std::string &file2_id) // 通过两个文件的blog id，返回合并后结果
 {
-    std::string file1_content="";
-    if(file1_id!="NULL")
+    std::string file1_content = "";
+    if (file1_id != "NULL")
     {
-        file1_content=Utils::readContentsAsString(TextHandle::SHAToObjectPath("blog",file1_id));
-        file1_content=TextHandle::AddEndl(file1_content);
+        file1_content = Utils::readContentsAsString(TextHandle::SHAToObjectPath("blog", file1_id));
+        file1_content = TextHandle::AddEndl(file1_content);
     }
-    std::string file2_content="";
-    if(file2_id!="NULL")
+
+    std::string file2_content = "";
+    if (file2_id != "NULL")
     {
-        file2_content=Utils::readContentsAsString(TextHandle::SHAToObjectPath("blog",file2_id));
-        file2_content=TextHandle::AddEndl(file2_content);
+        file2_content = Utils::readContentsAsString(TextHandle::SHAToObjectPath("blog", file2_id));
+        file2_content = TextHandle::AddEndl(file2_content);
     }
-    return "<<<<<<< HEAD"+'\n'+file1_content+"======="+'\n'+file2_content+">>>>>>>"+'\n';
+
+    return "<<<<<<< HEAD" + '\n' + file1_content + "=======" + '\n' + file2_content + ">>>>>>>" + '\n';
 }
 
 void Status::MergeConflict(const std::map<std::string, std::string> &tracking_files1,
@@ -217,7 +227,7 @@ bool Status::ImproperMerge(const std::string current_commit_id,
         {
             if (!forked_commit.IsTracking(it->first)) // rule 5:仅在给定分支中有
             {
-                if (IsExists(it->first))
+                if (IsExist(it->first))
                     return true;
             }
             else
@@ -241,9 +251,11 @@ void Status::Merge(const std::string current_commit_id,
     Commit current_commit(current_commit_id);
     Commit target_commit(target_commit_id);
     Commit forked_commit(forked_commit_id);
+
     const std::map<std::string, std::string> &current_tracking_files = current_commit.GetTrackingFiles();
     const std::map<std::string, std::string> &target_tracking_files = target_commit.GetTrackingFiles();
     const std::map<std::string, std::string> &forked_tracking_files = forked_commit.GetTrackingFiles();
+
     std::set<std::string> classified_files; // 避免重复分类
     bool has_conflict = false;              // 记录有无冲突
 
@@ -268,6 +280,7 @@ void Status::Merge(const std::string current_commit_id,
         // 给定分支未修改，则始终按当前分支走
         classified_files.insert(it->first);
     }
+
     for (auto it = target_tracking_files.begin(); it != target_tracking_files.end(); ++it)
     {
         if (classified_files.find(it->first) != classified_files.end())

@@ -1,5 +1,6 @@
 #include "../include/Utils.h"
 #include "../include/Text.h"
+#include "../include/GitliteException.h"
 
 std::string TextHandle::JoinWithNewline(const std::string &s1, const std::string &s2)
 {
@@ -82,37 +83,43 @@ std::vector<std::string> TextHandle::MergeSortedStrings(const std::vector<std::s
     return strings;
 }
 
-std::string TextHandle::GetFileName(const std::string &file_path)
+bool TextHandle::IsGitlite(const std::string &path)
 {
-    int i = (int)file_path.size() - 1;
-    while (i >= 0)
-    {
-        unsigned char uch = static_cast<unsigned char>(file_path[i]);
-        if (!std::isalnum(uch) && file_path[i] != '.' && file_path[i] != '_' && file_path[i] != '-')
-            break;
-        i--;
-    }
-    return file_path.substr(i + 1);
+    std::vector<std::string> divided_path=DivideString(path,'/');
+    if(path.empty()||path[path.size()-1]!='/'||divided_path.empty()||divided_path[divided_path.size()-1]!=".gitlite")
+        return false;
+    return true;
 }
 
-std::string TextHandle::SHAToObjectPath(const std::string &s1, const std::string &s2) // 由sha值到文件目录.
+std::string TextHandle::SHAToObjectPath(const std::string &s1, const std::string &s2,const std::string &gitlite_path) // 由sha值到文件目录.
 {
-    return Utils::join(Utils::join("./.gitlite/objects/", s1), s2);
+    if(!IsGitlite(gitlite_path))
+        throw GitliteException("Not a gitlite path");
+    return Utils::join(Utils::join(gitlite_path,"objects/", s1), s2);
 }
 
-std::string TextHandle::NameToTagPath(const std::string &s)
+std::string TextHandle::NameToTagPath(const std::string &s,const std::string &gitlite_path)
 {
-    return Utils::join("./.gitlite/refs/tags/", s);
+    if(!IsGitlite(gitlite_path))
+        throw GitliteException("Not a gitlite path");
+    return Utils::join(gitlite_path,"refs/tags/", s);
 }
 
-std::string TextHandle::NameToHeadPath(const std::string &s)
+std::string TextHandle::NameToBranchPath(const std::string &s,const std::string &gitlite_path)
 {
-    return Utils::join("./.gitlite/refs/heads/", s);
+    if(!IsGitlite(gitlite_path))
+        throw GitliteException("Not a gitlite path");
+    return Utils::join(gitlite_path,"refs/heads/", s);
 }
 
-std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name)
+std::string TextHandle::NameToRemotePath(const std::string &s)
 {
-    return Utils::readContentsAsString(TextHandle::NameToHeadPath(branch_name));
+    return Utils::join("./.gitlite/refs/remote/", s);
+}
+
+std::string TextHandle::GetCommitIdFromBranchHead(const std::string branch_name,const std::string &gitlite_path)
+{
+    return Utils::readContentsAsString(TextHandle::NameToBranchPath(branch_name,gitlite_path));
 }
 
 bool TextHandle::EmptyMessage(const std::string &msg)

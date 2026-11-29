@@ -26,7 +26,7 @@ Repository::operator bool() const // 判断暂存区是否为空
 
 std::string Repository::GetHeadPath() const
 {
-    return TextHandle::NameToHeadPath(GetHeadName());
+    return TextHandle::NameToBranchPath(GetHeadName());
 }
 
 std::string Repository::GetHeadName() const
@@ -120,13 +120,13 @@ void Repository::ListTag()
 
 void Repository::SwitchBranch(const std::string &branch_name)
 {
-    Utils::writeContents("./.gitlite/HEAD", "ref:" + TextHandle::NameToHeadPath(branch_name));
+    Utils::writeContents("./.gitlite/HEAD", TextHandle::NameToBranchPath(branch_name));
     branch.SetBranch(branch_name);
 }
 
 void Repository::RenewBranchHead(const std::string &commit_id) // 将当前头推进至commit_id
 {
-    branch.SetBranchHead(commit_id);
+    branch.SaveBranchHead(commit_id);
 }
 
 std::string Repository::FindForkedPoint(const std::string &branch_name)
